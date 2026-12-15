@@ -133,11 +133,34 @@
       }
       requestAnimationFrame(function(){ _misuraEApri(0); });
 
-      // Canale di riserva: spedisce le stesse misure DENTRO il portale con un
-      // messaggio diretto, ripetuto per ~12 secondi (il portale vive in una
-      // doppia scatola di Google e impiega qualche secondo a essere pronto).
+      // Login persistente: il portale gira in un iframe di un altro dominio
+      // (script.google.com), e Safari/iPhone isola o cancella il localStorage
+      // di contenuti caricati così, quindi "resta connesso" si perdeva ogni
+      // volta che l'app veniva richiusa. Lo conserviamo QUI nel wrapper (che
+      // per Safari è il dominio "di prima parte" e quindi persiste davvero)
+      // e lo passiamo al portale via postMessage, come le safe-area.
+      var LOGIN_KEY = 'firsLogin';
+      function _loginSalvato() {
+        try { return JSON.parse(localStorage.getItem(LOGIN_KEY) || 'null'); } catch (e) { return null; }
+      }
+      window.addEventListener('message', function (ev) {
+        var d = ev && ev.data;
+        if (!d) return;
+        if (d.firsLoginSave === true && d.email && d.pw) {
+          try { localStorage.setItem(LOGIN_KEY, JSON.stringify({ email: d.email, pw: d.pw })); } catch (e) {}
+        } else if (d.firsLoginClear === true) {
+          try { localStorage.removeItem(LOGIN_KEY); } catch (e) {}
+        }
+      });
+
+      // Canale di riserva: spedisce le stesse misure (+ il login salvato, se
+      // c'è) DENTRO il portale con un messaggio diretto, ripetuto per ~12
+      // secondi (il portale vive in una doppia scatola di Google e impiega
+      // qualche secondo a essere pronto).
       function inviaMisure() {
         var msg = { firsSafeArea: true, sat: _sat, sab: _sab };
+        var cred = _loginSalvato();
+        if (cred) { msg.firsLoginData = true; msg.email = cred.email; msg.pw = cred.pw; }
         try { iframe.contentWindow.postMessage(msg, '*'); } catch (e) {}
         try {
           var fr = iframe.contentWindow.frames;
