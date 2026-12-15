@@ -17,6 +17,13 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="icon" type="image/png" href="apple-touch-icon.png">
 
+  <!-- Manifest "vero": fa sì che iOS tratti l'app aggiunta alla Home come
+       un'app installata a tutti gli effetti (display:standalone), invece
+       del solo webclip basato sui meta tag qui sopra. Serve perché solo le
+       app riconosciute come "installate" sono esenti dalla cancellazione
+       dello storage che Safari applica altrimenti. -->
+  <link rel="manifest" href="manifest.json">
+
   <!-- Apre in anticipo il canale verso Google -->
   <link rel="preconnect" href="https://script.google.com">
   <link rel="preconnect" href="https://script.googleusercontent.com">
@@ -93,7 +100,7 @@
       <img src="https://raw.githubusercontent.com/Andrea91x/immagini-UWR/cf9e13f6240e9fe83e99be32db149476337eb038/Logo-Firs.jpeg" alt="FIRS UWR">
     </div>
     <div class="ring"></div>
-    <p>Apertura del portale… <span style="opacity:.45">v5</span></p>
+    <p>Apertura del portale… <span style="opacity:.45">v3</span></p>
   </div>
 
   <div id="fallback">
@@ -133,11 +140,34 @@
       }
       requestAnimationFrame(function(){ _misuraEApri(0); });
 
-      // Canale di riserva: spedisce le stesse misure DENTRO il portale con un
-      // messaggio diretto, ripetuto per ~12 secondi (il portale vive in una
-      // doppia scatola di Google e impiega qualche secondo a essere pronto).
+      // Login persistente: il portale gira in un iframe di un altro dominio
+      // (script.google.com), e Safari/iPhone isola o cancella il localStorage
+      // di contenuti caricati così, quindi "resta connesso" si perdeva ogni
+      // volta che l'app veniva richiusa. Lo conserviamo QUI nel wrapper (che
+      // per Safari è il dominio "di prima parte" e quindi persiste davvero)
+      // e lo passiamo al portale via postMessage, come le safe-area.
+      var LOGIN_KEY = 'firsLogin';
+      function _loginSalvato() {
+        try { return JSON.parse(localStorage.getItem(LOGIN_KEY) || 'null'); } catch (e) { return null; }
+      }
+      window.addEventListener('message', function (ev) {
+        var d = ev && ev.data;
+        if (!d) return;
+        if (d.firsLoginSave === true && d.email && d.pw) {
+          try { localStorage.setItem(LOGIN_KEY, JSON.stringify({ email: d.email, pw: d.pw })); } catch (e) {}
+        } else if (d.firsLoginClear === true) {
+          try { localStorage.removeItem(LOGIN_KEY); } catch (e) {}
+        }
+      });
+
+      // Canale di riserva: spedisce le stesse misure (+ il login salvato, se
+      // c'è) DENTRO il portale con un messaggio diretto, ripetuto per ~12
+      // secondi (il portale vive in una doppia scatola di Google e impiega
+      // qualche secondo a essere pronto).
       function inviaMisure() {
         var msg = { firsSafeArea: true, sat: _sat, sab: _sab };
+        var cred = _loginSalvato();
+        if (cred) { msg.firsLoginData = true; msg.email = cred.email; msg.pw = cred.pw; }
         try { iframe.contentWindow.postMessage(msg, '*'); } catch (e) {}
         try {
           var fr = iframe.contentWindow.frames;
@@ -150,42 +180,6 @@
         if (++_nInvii >= 40) clearInterval(_timerMisure);
       }, 300);
       iframe.addEventListener('load', inviaMisure);
-
-      // ── Sessione "resta connesso" ──
-      // Il portale vive dentro due scatole di Google dove il browser può bloccare la memoria.
-      // Qui, nella pagina principale, il salvataggio funziona sempre: il portale ci affida il
-      // gettone di accesso (mai la password) e se lo fa restituire alla riapertura.
-      // Si risponde SOLO a ciò che arriva dal portale incorniciato qui sotto.
-      var SESS_KEY = 'firsSess';
-      // Vecchio sistema (email + password in chiaro): se c'è ancora su questo dispositivo, lo cancelliamo.
-      try { localStorage.removeItem('firsLogin'); } catch (e) {}
-      function _delPortale(src) {
-        // Risale dal mittente verso l'alto: deve passare dalla nostra cornice #app.
-        // (più affidabile che scendere a cercare, e vale per qualsiasi numero di scatole)
-        try {
-          var w = src;
-          for (var i = 0; i < 8; i++) {
-            if (w === iframe.contentWindow) return true;
-            var p = w.parent;
-            if (!p || p === w) return false;
-            w = p;
-          }
-        } catch (e) {}
-        return false;
-      }
-      window.addEventListener('message', function (ev) {
-        var d = ev.data;
-        if (!d || typeof d !== 'object' || !d.firsSess || !ev.source || !_delPortale(ev.source)) return;
-        if (d.firsSess === 'get') {
-          var s = null;
-          try { s = JSON.parse(localStorage.getItem(SESS_KEY) || 'null'); } catch (e) {}
-          try { ev.source.postMessage({ firsSessData: true, email: (s && s.email) || '', token: (s && s.token) || '' }, '*'); } catch (e) {}
-        } else if (d.firsSess === 'save' && d.email && d.token) {
-          try { localStorage.setItem(SESS_KEY, JSON.stringify({ email: String(d.email).slice(0, 200), token: String(d.token).slice(0, 300) })); } catch (e) {}
-        } else if (d.firsSess === 'clear') {
-          try { localStorage.removeItem(SESS_KEY); } catch (e) {}
-        }
-      });
 
       // Nasconde lo splash quando il portale ha finito di caricare
       iframe.addEventListener('load', function () {
