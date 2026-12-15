@@ -1,0 +1,11 @@
+{
+  "name": "FIRS UWR - Portale Atleti",
+  "short_name": "FIRS UWR",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#050c18",
+  "theme_color": "#050c18",
+  "icons": [
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
