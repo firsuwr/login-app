@@ -123,7 +123,7 @@
       <img src="https://raw.githubusercontent.com/Andrea91x/immagini-UWR/cf9e13f6240e9fe83e99be32db149476337eb038/Logo-Firs.jpeg" alt="FIRS UWR">
     </div>
     <div class="ring"></div>
-    <p>Apertura del portale… <span style="opacity:.45">v4</span></p>
+    <p>Apertura del portale… <span style="opacity:.45">v5</span></p>
   </div>
 
   <div id="fallback">
@@ -220,6 +220,7 @@
 
       // Nasconde lo splash quando il portale ha finito di caricare
       iframe.addEventListener('load', function () {
+        fallback.style.display = 'none';   // era solo lento: via l'avviso "Il portale non si apre"
         splash.classList.add('hidden');
         setTimeout(function () { splash.style.display = 'none'; }, 500);
       });
