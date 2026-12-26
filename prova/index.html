@@ -26,17 +26,45 @@
 
       // Mai dentro il sito di qualcun altro, e nessun messaggio accettato da altre finestre.
       if (window.top !== window.self) { document.documentElement.style.display = 'none'; return; }
-      window.addEventListener('message', function (ev) { ev.stopImmediatePropagation(); });
+      // L'unico accettato è quello del "ponte": la paginetta invisibile di Google qui sotto.
+      var ponte = null, attese = {}, ultimo = 0;
+      window.addEventListener('message', function (ev) {
+        ev.stopImmediatePropagation();
+        if (ponte || !ev.data || ev.data.firsPonte !== true || !ev.ports[0]) return;
+        if (!ev.source || ev.source.top !== window || !/^https:\/\/[\w-]+-script\.googleusercontent\.com$/.test(ev.origin)) return;
+        ponte = ev.ports[0];
+        ponte.onmessage = function (m) {
+          var a = attese[m.data.id]; delete attese[m.data.id];
+          if (a) a(m.data);
+        };
+      });
+      document.addEventListener('DOMContentLoaded', function () {
+        var f = document.createElement('iframe');
+        f.src = SERVER + '?page=ponte';
+        f.title = 'Collegamento'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true');
+        f.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;';
+        document.body.appendChild(f);
+      });
+
+      // Due strade per lo stesso server: il ponte è la più veloce, ma ci mette un paio di
+      // secondi ad aprirsi. Finché non è pronto si usa la richiesta diretta, così non si aspetta.
+      function invia(nome, args) {
+        if (ponte) return new Promise(function (fatto) {
+          var id = ++ultimo;
+          attese[id] = fatto;
+          ponte.postMessage({ id: id, fn: nome, args: args });
+        });
+        // Corpo di testo semplice: il browser non deve chiedere prima il permesso (un viaggio in meno).
+        return fetch(SERVER, { method: 'POST', credentials: 'omit', cache: 'no-store', body: JSON.stringify({ fn: nome, args: args }) })
+          .then(function (r) { return r.json(); });
+      }
 
       function chiamata(ok, ko) {
         return new Proxy({}, { get: function (_, nome) {
           if (nome === 'withSuccessHandler') return function (f) { return chiamata(f, ko); };
           if (nome === 'withFailureHandler') return function (f) { return chiamata(ok, f); };
           return function () {
-            // Corpo di testo semplice: il browser non deve chiedere prima il permesso (un viaggio in meno).
-            fetch(SERVER, { method: 'POST', credentials: 'omit', cache: 'no-store',
-                            body: JSON.stringify({ fn: nome, args: Array.prototype.slice.call(arguments) }) })
-              .then(function (r) { return r.json(); })
+            invia(nome, Array.prototype.slice.call(arguments))
               .then(function (r) { if (!r || r.ok !== true) throw new Error('server'); return r.dati; })
               .then(function (dati) { if (ok) setTimeout(function () { ok(dati); }, 0); },
                     function (err)  { if (ko) setTimeout(function () { ko(err); }, 0); });
