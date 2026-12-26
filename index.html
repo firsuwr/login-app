@@ -80,7 +80,30 @@
       background:linear-gradient(135deg,#ff7a1a,#ff5e00);color:#fff;text-decoration:none;
       border-radius:12px;font-weight:700;font-size:15px;box-shadow:0 10px 26px rgba(255,106,26,.4);}
 
-    @media(prefers-reduced-motion:reduce){.crest img,.crest::after,.ring{animation:none;}}
+    /* Popup "Installa l'app": solo da telefono e solo se aperto dal browser */
+    #installa{position:fixed;inset:0;z-index:15;display:none;align-items:flex-end;justify-content:center;
+      background:rgba(3,8,18,.6);padding:12px 12px calc(12px + env(safe-area-inset-bottom));}
+    #installa.aperto{display:flex;}
+    .ins-box{position:relative;width:100%;max-width:420px;max-height:100%;overflow-y:auto;padding:20px;
+      background:linear-gradient(180deg,#12304a 0%,#0a1a2e 100%);color:#fff;
+      border:1px solid rgba(255,255,255,.12);border-radius:22px;box-shadow:0 20px 50px rgba(0,0,0,.6);
+      animation:insSu .3s ease-out;}
+    @keyframes insSu{from{transform:translateY(40px);opacity:0;}to{transform:none;opacity:1;}}
+    .ins-testa{display:flex;align-items:center;gap:14px;padding-right:40px;}
+    .ins-testa img{width:56px;height:56px;border-radius:13px;flex:none;}
+    .ins-testa h2{font-size:18px;line-height:1.25;}
+    .ins-box p{margin-top:12px;font-size:14px;line-height:1.5;color:#c3d0ea;}
+    .ins-box ol{margin:14px 0 0;padding-left:24px;font-size:15px;line-height:1.5;}
+    .ins-box li{margin-bottom:8px;padding-left:4px;}
+    .ins-box li::marker{color:#ff8a45;font-weight:700;}
+    .ins-box svg{width:18px;height:18px;vertical-align:-3px;}
+    .ins-box button{font-family:inherit;cursor:pointer;border:none;}
+    #insX{position:absolute;top:10px;right:10px;width:44px;height:44px;background:none;color:#c3d0ea;font-size:26px;line-height:1;}
+    #insVai{display:none;width:100%;margin-top:16px;padding:14px;border-radius:12px;color:#fff;font-weight:700;font-size:16px;
+      background:linear-gradient(135deg,#e85d0c,#d14e00);}
+    #insGia{width:100%;min-height:44px;margin-top:10px;padding:10px;border-radius:12px;background:rgba(255,255,255,.09);color:#fff;font-size:15px;font-weight:600;}
+
+    @media(prefers-reduced-motion:reduce){.crest img,.crest::after,.ring,.ins-box{animation:none;}}
   </style>
 </head>
 <body>
@@ -100,13 +123,27 @@
       <img src="https://raw.githubusercontent.com/Andrea91x/immagini-UWR/cf9e13f6240e9fe83e99be32db149476337eb038/Logo-Firs.jpeg" alt="FIRS UWR">
     </div>
     <div class="ring"></div>
-    <p>Apertura del portale… <span style="opacity:.45">v3</span></p>
+    <p>Apertura del portale… <span style="opacity:.45">v4</span></p>
   </div>
 
   <div id="fallback">
     <h2>Il portale non si apre</h2>
     <p>Assicurati che la Web App sia distribuita con <b>"Chi ha accesso: Chiunque"</b>. In alternativa aprilo a tutto schermo:</p>
     <a id="fallbackLink" href="#" target="_blank" rel="noopener">Apri il portale ↗</a>
+  </div>
+
+  <div id="installa" role="dialog" aria-modal="true" aria-labelledby="insTitolo">
+    <div class="ins-box">
+      <button id="insX" type="button" aria-label="Chiudi">×</button>
+      <div class="ins-testa">
+        <img src="apple-touch-icon.png" alt="">
+        <h2 id="insTitolo">Installa l'app FIRS UWR</h2>
+      </div>
+      <p id="insTesto"></p>
+      <ol id="insPassi"></ol>
+      <button id="insVai" type="button">Installa</button>
+      <button id="insGia" type="button">Ce l'ho già</button>
+    </div>
   </div>
 
   <script>
@@ -194,6 +231,116 @@
           fallback.style.display = 'flex';
         }
       }, 12000);
+    })();
+  </script>
+
+  <!-- ===== Popup "Installa l'app" =====
+       Compare solo da telefono/tablet e solo se la pagina è aperta dal browser.
+       X = si rivede dopo 30 giorni. "Ce l'ho già" = non si rivede più. -->
+  <script>
+    (function () {
+      var CHIAVE = 'firsInstalla';           // 'mai' oppure la data (ms) dell'ultima chiusura
+      var PAUSA  = 30 * 24 * 60 * 60 * 1000; // 30 giorni
+      var $ = function (id) { return document.getElementById(id); };
+      var ua = navigator.userAgent || '';
+
+      function leggi() { try { return localStorage.getItem(CHIAVE); } catch (e) { return null; } }
+      function scrivi(v) { try { localStorage.setItem(CHIAVE, v); } catch (e) {} }
+      function modo(m) { return !!window.matchMedia && matchMedia('(display-mode: ' + m + ')').matches; }
+
+      var iphone  = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      var android = /Android/.test(ua);
+      // Pagina aperta dentro un'altra app: da lì non si può installare.
+      var dentroApp = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Telegram|Line\/|; wv\)/.test(ua);
+
+      // Aperta dall'icona? Il primo controllo è quello ufficiale. Gli altri due
+      // coprono l'icona installata con il profilo su iPhone: a tutto schermo non
+      // c'è "Safari/" nel nome del browser. Nel dubbio il popup NON compare.
+      var daIcona = navigator.standalone === true || modo('standalone') || modo('fullscreen') ||
+                    (iphone && !dentroApp && !/Safari\//.test(ua));
+
+      if (!iphone && !android) return;
+      if (daIcona) { scrivi('mai'); return; }
+
+      var invito = null;      // il "vero" invito a installare di Chrome
+      var installata = false;
+
+      function daMostrare() {
+        var v = leggi();
+        if (installata || v === 'mai') return false;
+        var quando = parseInt(v, 10);
+        return !quando || Date.now() - quando > PAUSA;
+      }
+
+      var CONDIVIDI = '<svg viewBox="0 0 24 24" fill="none" stroke="#6db7ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>';
+
+      function prepara() {
+        var testo, passi = [];
+        if (dentroApp) {
+          testo = "Hai aperto il link dentro un'altra app, e da qui non si può installare.";
+          passi = ['Tocca il menu in alto o in basso (<b>⋯</b> o <b>⋮</b>)',
+                   'Scegli <b>Apri in ' + (iphone ? 'Safari' : 'Chrome') + '</b> o <b>Apri nel browser</b>',
+                   'Da lì ti spieghiamo come installarla'];
+        } else if (iphone) {
+          testo = "Si apre a tutto schermo dall'icona, come le altre app. La prima volta dovrai rifare l'accesso.";
+          passi = ['Tocca <b>Condividi</b> ' + CONDIVIDI + '. Se non lo vedi, tocca prima <b>⋯</b>',
+                   'Scorri e tocca <b>Aggiungi alla schermata Home</b>',
+                   'Lascia attivo <b>Apri come app web</b>, se compare, e tocca <b>Aggiungi</b>'];
+        } else {
+          testo = "Si apre a tutto schermo dall'icona, come le altre app.";
+          if (!invito) passi = ['Tocca il menu del browser (<b>⋮</b> o <b>☰</b>)',
+                   'Tocca <b>Installa app</b> o <b>Aggiungi a schermata Home</b>',
+                   'Conferma'];
+        }
+        $('insTesto').textContent = testo;
+        $('insPassi').innerHTML = passi.map(function (p) { return '<li>' + p + '</li>'; }).join('');
+        $('insPassi').style.display = passi.length ? '' : 'none';
+        $('insVai').style.display = invito ? 'block' : 'none';
+      }
+
+      function mostra() {
+        if (!daMostrare() || $('fallback').style.display === 'flex') return;
+        prepara();
+        $('installa').classList.add('aperto');
+      }
+      function chiudi(valore) {
+        scrivi(valore);
+        $('installa').classList.remove('aperto');
+      }
+
+      $('insX').addEventListener('click', function () { chiudi(String(Date.now())); });
+      $('insGia').addEventListener('click', function () { chiudi('mai'); });
+      $('insVai').addEventListener('click', function () {
+        if (!invito) return;
+        var i = invito; invito = null;       // Chrome lo lascia usare una volta sola
+        i.prompt();
+        i.userChoice.then(function (r) {
+          chiudi(r && r.outcome === 'accepted' ? 'mai' : String(Date.now()));
+        });
+      });
+
+      // Android con Chrome: se arriva l'invito vero, i passaggi diventano un pulsante.
+      window.addEventListener('beforeinstallprompt', function (ev) {
+        ev.preventDefault();
+        invito = ev;
+        prepara();
+      });
+      window.addEventListener('appinstalled', function () { installata = true; chiudi('mai'); });
+
+      // Android con Chrome sa dire se l'app è già installata, anche dal browser.
+      if (android && navigator.getInstalledRelatedApps) {
+        navigator.getInstalledRelatedApps().then(function (l) {
+          if (l && l.length) { installata = true; $('installa').classList.remove('aperto'); }
+        }).catch(function () {});
+      }
+
+      // Aspetta che il portale sia caricato, così non copre l'apertura.
+      var partito = false;
+      $('app').addEventListener('load', function () {
+        if (partito) return;
+        partito = true;
+        setTimeout(mostra, 1500);
+      });
     })();
   </script>
 
