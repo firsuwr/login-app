@@ -1190,6 +1190,12 @@
           </div>
         </div>
 
+        <button class="btn-calendario" id="btn-notifiche" type="button" onclick="cambiaNotifiche()">
+          <span class="bc-ico">🔔</span>
+          <span class="bc-txt" aria-live="polite"><b id="nt-titolo"></b><small id="nt-testo"></small></span>
+          <span class="bc-arrow" id="nt-freccia">›</span>
+        </button>
+
         <button class="btn-calendario" id="btn-calendario" onclick="apriCalendario()">
           <span class="bc-ico">📅</span>
           <span class="bc-txt"><b>Aggiungi il calendario FIRS</b><small>Allenamenti e tornei sul tuo telefono</small></span>
@@ -1793,6 +1799,7 @@
         _setCalendario(d.calendario);
         if (d.prezzi) { cachePrezzi = d.prezzi; _aggiornaPrezzi(); }
         if (cacheOrdini === null) { cacheOrdini = d.ordini || []; renderDivisa(null, cacheOrdini); }
+        _preparaNotifiche(d.notifiche);
         if (!cacheStats && d.stats) { cacheStats = d.stats; renderStats(cacheStats); }
         else if (!cacheStats && paginaCorrente === 'stats') caricaStats();
         if (!linkPdf && d.certificato && d.certificato.success) _mostraLinkPdf(d.certificato.linkPdf);
@@ -1967,6 +1974,100 @@
     }
     function apriCalendario()  { if (linkCalendario) document.getElementById('cal-overlay').style.display = 'flex'; }
     function chiudiCalendario(){ document.getElementById('cal-overlay').style.display = 'none'; }
+
+    // ── Notifiche sul telefono: promemoria un'ora prima, solo a chi non ha risposto ──
+    // Funzionano solo nella pagina su GitHub; su iPhone solo dall'icona messa con
+    // "Aggiungi alla schermata Home". Dove non si può, il pulsante spiega o non si vede.
+    var LS_NOTIFICHE = 'firsNotifiche';   // { email, telefono, quando }: ultima attivazione salvata sul server
+    var ntChiave = '', ntGestore = null, ntAttive = false, ntOccupato = false;
+
+    function _ntLeggi() { try { return JSON.parse(localStorage.getItem(LS_NOTIFICHE)) || {}; } catch(e) { return {}; } }
+    function _ntTelefono() { return _ntLeggi().telefono || ''; }
+    function _ntDimentica() {
+      try { localStorage.removeItem(LS_NOTIFICHE); } catch(e) {}
+      ntAttive = false; ntOccupato = false; ntChiave = '';
+      document.getElementById('btn-notifiche').style.display = 'none';
+    }
+    function _ntMostra(titolo, testo, freccia) {
+      document.getElementById('nt-titolo').innerText = titolo;
+      document.getElementById('nt-testo').innerText = testo;
+      document.getElementById('nt-freccia').innerText = freccia ? '›' : '';
+      document.getElementById('btn-notifiche').style.display = 'flex';
+    }
+    function _ntStato() {
+      if (ntAttive) _ntMostra('Promemoria attivi', "Avviso 1 ora prima se non hai risposto. Tocca per disattivarli", false);
+      else _ntMostra('Attiva i promemoria', "Un avviso 1 ora prima dell'allenamento, se non hai ancora risposto", true);
+    }
+    function _ntErrore(testo) { ntOccupato = false; _ntMostra('Notifiche non attivate', testo, true); }
+
+    function _preparaNotifiche(chiave) {
+      if (!chiave || location.origin !== WRAPPER_ORIGIN) return;
+      ntChiave = chiave;
+      var iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+      if (iphone && navigator.standalone !== true) return;   // in Safari non si può: c'è già il popup "Installa l'app"
+      var chi = sEmail;
+      var sw = 'serviceWorker' in navigator
+        ? Promise.race([
+            navigator.serviceWorker.register('/login-app/sw.js').then(function(){ return navigator.serviceWorker.ready; }),
+            new Promise(function(_, no){ setTimeout(function(){ no(new Error('tempo scaduto')); }, 8000); })
+          ]).then(function(r){ return r.pushManager; }).catch(function(){ return null; })
+        : Promise.resolve(null);
+      sw.then(function(g) {
+        ntGestore = g || window.pushManager || null;
+        if (sEmail !== chi) return;
+        if (!ntGestore || !('Notification' in window)) {
+          if (iphone) _ntMostra('Promemoria non disponibili', "Questa icona non li supporta: apri il sito in Safari, poi Condividi e Aggiungi alla schermata Home", false);
+          return;
+        }
+        return ntGestore.getSubscription().then(function(s) {
+          if (sEmail !== chi) return;
+          var salvata = _ntLeggi();
+          ntAttive = !!s && Notification.permission === 'granted' && salvata.email === chi;
+          _ntStato();
+          // Il telefono può cambiare indirizzo da solo: si riscrive se è diverso, e comunque ogni settimana
+          if (ntAttive && (salvata.telefono !== s.endpoint || Date.now() - salvata.quando > 7 * 24 * 3600 * 1000)) _ntSalva(s, function(){});
+        });
+      }).catch(function(){});
+    }
+
+    function _ntSalva(s, ko) {
+      var chi = sEmail;
+      chiama('salvaNotifiche', [s.toJSON()], function(r) {
+        if (sEmail !== chi) return;
+        if (!r || !r.success) { ko((r && r.error) || ERR_RETE); return; }
+        try { localStorage.setItem(LS_NOTIFICHE, JSON.stringify({ email: chi, telefono: s.endpoint, quando: Date.now() })); } catch(e) {}
+        ntAttive = true; ntOccupato = false; _ntStato();
+      }, ko);
+    }
+
+    function cambiaNotifiche() {
+      if (ntOccupato || !ntGestore || !ntChiave) return;
+      var chi = sEmail;
+      ntOccupato = true;
+      if (ntAttive) {
+        _ntMostra('Disattivazione…', '', false);
+        chiama('togliNotifiche', [_ntTelefono()], function(r) {
+          if (sEmail !== chi) return;
+          ntOccupato = false;
+          if (r && r.success) { try { localStorage.removeItem(LS_NOTIFICHE); } catch(e) {} ntAttive = false; }
+          _ntStato();
+        }, function(){ ntOccupato = false; _ntStato(); });
+        return;
+      }
+      var b = atob(ntChiave.replace(/-/g, '+').replace(/_/g, '/')), byte = new Uint8Array(b.length);
+      for (var i = 0; i < b.length; i++) byte[i] = b.charCodeAt(i);
+      _ntMostra('Attivazione…', 'Se il telefono lo chiede, scegli Consenti', false);
+      // Subito, dentro il tocco: l'iPhone altrimenti non mostra la richiesta
+      ntGestore.subscribe({ userVisibleOnly: true, applicationServerKey: byte }).then(function(s) {
+        if (sEmail !== chi) return;
+        _ntSalva(s, _ntErrore);
+      }).catch(function() {
+        if (sEmail !== chi) return;
+        _ntErrore('Notification' in window && Notification.permission === 'denied'
+          ? 'Le hai bloccate: riattivale nelle impostazioni del telefono, alla voce Notifiche'
+          : 'Il telefono non ha risposto. Tocca per riprovare');
+      });
+    }
 
     /* CARICAMENTO CERTIFICATO DALL'APP (stesso giro del form) */
     function toggleUploadCert() {
@@ -3176,7 +3277,8 @@
     function logout() {
       chiudiEsci();
       // Invalida la chiave di sessione sul server (senza aspettare la risposta)
-      if (sToken) { try { google.script.run.withFailureHandler(function(){}).logoutAtleta(sToken); } catch(e) {} }
+      if (sToken) { try { google.script.run.withFailureHandler(function(){}).logoutAtleta(sToken, _ntTelefono()); } catch(e) {} }
+      _ntDimentica();
       // Blocca l'auto-login per il resto della sessione: il wrapper ripete il login
       // salvato per alcuni secondi all'apertura e ci farebbe rientrare da soli.
       _autoLoginStato = 'fatto';
