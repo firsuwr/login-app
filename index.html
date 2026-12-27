@@ -735,12 +735,17 @@
        immagine da scaricare. Non rallenta l'ingresso: parte dopo l'invio della richiesta e si interrompe appena
        arriva la risposta. Se il telefono non può disegnarla restano la scritta e i puntini. -->
   <style>
-    html #login-box #auto-login-card { position:relative; padding:0; overflow:hidden; animation-delay:0s; animation-duration:.4s; }
-    .att-vista { display:none; position:relative; height:clamp(170px, 100vh - 560px, 310px);
-      background:linear-gradient(180deg, #2b86a0 0%, #10506f 45%, #0d4763 100%); }
+    /* La scena sta dietro a tutta la pagina: in alto sfuma nello sfondo, sotto diventa il fondo della piscina */
+    html #login-box #auto-login-card { padding:0; background:none; border:0; box-shadow:none; animation-delay:0s; animation-duration:.4s;
+      -webkit-backdrop-filter:none; backdrop-filter:none; }
+    #attesa-scena { position:absolute; inset:0; width:100%; height:100%; opacity:0; pointer-events:none; }
+    #attesa-scena.on { opacity:1; transition:opacity .35s ease-out; }
+    .att-vista { display:none; height:clamp(170px, 100vh - 545px, 330px); }   /* il posto del canestro nella pagina */
     .scena .att-vista { display:block; }
-    .att-vista canvas { display:block; position:absolute; inset:0; width:100%; height:100%; opacity:0; transition:opacity .25s ease-out; }
-    .att-vista canvas.on { opacity:1; }
+    .scena .att-stato, .scena ~ .login-foot { text-shadow:0 1px 10px rgba(2,16,28,.9), 0 0 3px rgba(2,16,28,.7); }
+    .scena ~ .login-foot { opacity:.9; }
+    /* Telefono in orizzontale: senza stemma, così il canestro ci sta */
+    @media (max-height:520px) { .login-inner:has(.scena) .login-crest, .login-inner:has(.scena) .login-eyebrow, .login-inner:has(.scena) .nt-augurio { display:none !important; } }
     .att-stato { padding:15px 16px 17px; text-align:center; }
     .att-gia { font-family:'Exo 2',sans-serif; font-size:17px; font-weight:700; line-height:1.3; color:var(--text); }
     .att-load { display:flex; align-items:center; justify-content:center; gap:9px; margin-top:5px; font-size:14px; color:var(--soft); }
@@ -761,7 +766,7 @@
       var VS = 'attribute vec2 p; void main(){ gl_Position=vec4(p,0.,1.); }';
       var FS = [
         'precision highp float;',
-        'uniform vec2 uRis; uniform float uT, uMezzo, uColpo; uniform vec3 uCam, uPalla; uniform mat3 uVista, uRot; uniform sampler2D uScritta; uniform float uVis;',
+        'uniform vec2 uRis; uniform float uT, uMezzo, uColpo; uniform vec3 uCam, uPalla; uniform mat3 uVista, uRot; uniform sampler2D uScritta; uniform float uVis, uSu, uAlto;',
         'const float R=1.95, RB=1.45, H=4.5, K=(1.95-1.45)/4.5, RP=0.98, MURO=-5.2;',
         'const vec3 LUCE=vec3(0.16,0.96,0.22);',
         // Riflessi di luce che la superficie dell'acqua disegna su fondo e oggetti
@@ -790,7 +795,7 @@
         'float toro(vec3 p){ p.y-=H; return length(vec2(length(p.xz)-R,p.y))-0.265; }',
         'void main(){',
         '  vec2 uv=(gl_FragCoord.xy*2.0-uRis)/uRis.y; float pr=2.0*uMezzo/uRis.y;',   // pr = ampiezza di un punto
-        '  vec3 rd=normalize(uVista*vec3(uv*uMezzo,-1.0)), ro=uCam;',
+        '  vec3 rd=normalize(uVista*vec3((uv-vec2(0.0,uSu))*uMezzo,-1.0)), ro=uCam;',
         // fondo e parete piastrellati
         '  float tf=rd.y<0.0?-ro.y/rd.y:1e4, tm=rd.z<0.0?(MURO-ro.z)/rd.z:1e4;',
         '  bool pav=tf<tm; float t=min(min(tf,tm),90.0); vec3 p=ro+rd*t; vec3 col;',
@@ -815,8 +820,8 @@
         '  float ry=RB+K*ro.y, A=dot(rd.xz,rd.xz)-K*K*rd.y*rd.y, B=dot(ro.xz,rd.xz)-K*rd.y*ry, C=dot(ro.xz,ro.xz)-ry*ry;',
         '  float disc=B*B-A*C, tc=-B/A, s=sqrt(max(disc,0.0))/A; float ad=smoothstep(-1.0,1.0,disc/(A*3.4)/(pr*tc));',
         '  vec3 pa=ro+rd*(tc-s), pb=ro+rd*(tc+s); float pc=pr*tc;',
-        '  float tb=-(ro.y-0.10)/rd.y; vec3 pf=ro+rd*tb; float cf0=riflessi(luceSu(pf));',
-        '  if(tb>0.0){ vec2 so=pf.xz-uPalla.xz; col=mix(col,scuro(pf,cf0)*(1.0-0.6*uVis*smoothstep(1.3,0.2,length(so))*smoothstep(3.5,1.0,uPalla.y)),1.0-smoothstep(-pc*2.0,pc*2.0,length(pf.xz)-RB)); }',
+        '  float tb=-(ro.y-0.10)/rd.y; vec3 pf=ro+rd*tb;',
+        '  if(tb>0.0&&length(pf.xz)<RB+0.2){ float cf0=riflessi(luceSu(pf)); vec2 so=pf.xz-uPalla.xz; col=mix(col,scuro(pf,cf0)*(1.0-0.6*uVis*smoothstep(1.3,0.2,length(so))*smoothstep(3.5,1.0,uPalla.y)),1.0-smoothstep(-pc*2.0,pc*2.0,length(pf.xz)-RB)); }',
         '  vec3 nb; if(ad>0.0&&pb.y>-0.1&&pb.y<H){ vec3 n=-normalize(vec3(pb.x,0.0,pb.z)); float cs=abs(dot(n,rd)), k=barrette(pb,n,cs,pc/max(cs,0.2),nb);',
         '    float so=smoothstep(2.3,0.7,length(pb-uPalla))*uVis; if(k>0.0) col=mix(col,metallo(pb,nb,rd,riflessi(luceSu(pb)*1.3),1.0)*(1.0-0.5*so),ad*k);',
         '    col=mix(col,scuro(pb,0.2)*0.8,ad*(1.0-smoothstep(-pc,pc,pb.y-0.30))); }',
@@ -854,11 +859,11 @@
         '  float rg=sin(ang*17.0+uT*0.42)*0.5+sin(ang*31.0-uT*0.31+1.7)*0.32+sin(ang*53.0+uT*0.53)*0.18;',
         '  col+=vec3(0.10,0.29,0.33)*smoothstep(0.15,1.0,rg*0.5+0.5)*smoothstep(0.15,1.0,yy)*0.80*(1.0-0.75*max(ap,ab));',
         '  col+=vec3(0.02,0.10,0.12)*pow(yy,2.5);',
-        '  col*=1.0-0.55*dot(uv*vec2(0.55,0.62),uv*vec2(0.55,0.62));',
+        '  col*=max(1.0-0.55*dot(uv*vec2(0.55,0.62),uv*vec2(0.55,0.62)),0.45);',
         '  col*=0.60; col=mix(vec3(dot(col,vec3(0.3,0.6,0.1))),col,1.22); col=max(col,0.0);',
         '  col=col*(2.51*col+0.06)/(col*(2.43*col+0.59)+0.14); col=pow(clamp(col,0.0,1.0),vec3(0.4545));',
         '  col+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-0.5)/255.0;',
-        '  gl_FragColor=vec4(col,1.0); }'
+        '  float al=max(1.0-smoothstep(uAlto-0.12,min(uAlto+0.36,1.0),yy),ap); gl_FragColor=vec4(col*al,al); }'
       ].join('\n');
 
       // ── Bolle e pulviscolo ──
@@ -890,7 +895,7 @@
       function prepara(gen) {
         var cv = document.getElementById('attesa-scena'), nuovo = cv.cloneNode(false);   // tela nuova: quella di prima è stata liberata
         nuovo.className = ''; cv.parentNode.replaceChild(nuovo, cv); cv = nuovo;
-        gl = cv.getContext('webgl', { alpha:false, antialias:false, depth:false, powerPreference:'high-performance' });
+        gl = cv.getContext('webgl', { alpha:true, antialias:false, depth:false, powerPreference:'high-performance' });
         if (!gl) { spegni(); return; }
         var qui = gl, P = programma(VS, FS), Q = programma(VB, FB), par = gl.getExtension('KHR_parallel_shader_compile');
         // La scheda grafica prepara il disegno per conto suo: intanto la pagina resta libera.
@@ -903,7 +908,7 @@
       }
 
       function disegna(cv, gl, P, Q, gen) {
-        var U = {}; ['uRis','uT','uMezzo','uColpo','uCam','uPalla','uVista','uRot','uScritta','uVis'].forEach(function (n) { U[n] = gl.getUniformLocation(P, n); });
+        var U = {}; ['uRis','uT','uMezzo','uColpo','uCam','uPalla','uVista','uRot','uScritta','uVis','uSu','uAlto'].forEach(function (n) { U[n] = gl.getUniformLocation(P, n); });
         var quad = gl.createBuffer(), punti = gl.createBuffer(), N = 130, dati = new Float32Array(N*4);
         gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
         var aP = gl.getAttribLocation(P,'p'), aB = gl.getAttribLocation(Q,'b');
@@ -916,7 +921,7 @@
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sc); gl.generateMipmap(gl.TEXTURE_2D);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
         var ferma = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-        var dens = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3), nit = dens, inizio = 0, prec = 0, lenti = 0, conta = 0, W, H;
+        var dens = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3), nit = Math.min(dens, Math.sqrt(2.6e6/(cv.clientWidth*cv.clientHeight||1))), inizio = 0, prec = 0, lenti = 0, conta = 0, W, H;
 
         function quadro(ora) {
           if (gen !== generazione || gl.isContextLost()) return;
@@ -927,17 +932,20 @@
           W = Math.round(cv.clientWidth*nit); H = Math.round(cv.clientHeight*nit); if (!W || !H) { giro = requestAnimationFrame(quadro); return; }
           if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
           scena(ferma ? 1.02 : (ora-inizio)/1000 + .10);
-          if (!ferma) giro = requestAnimationFrame(quadro);
+          if (!ferma || ora-inizio < 1200) giro = requestAnimationFrame(quadro);
         }
 
         function scena(T) {
-          var t = T % GIRO, n = Math.floor(T/GIRO), asp = W/H, mezzo = Math.max(.285/asp, .35), largo = Math.max(1, (mezzo*asp*16.2+1.3)/5.6);
+          var t = T % GIRO, n = Math.floor(T/GIRO), asp = W/H;
+          // Il canestro sta nel posto lasciato libero nella pagina, qualunque sia lo schermo
+          var posto = scheda().firstElementChild.getBoundingClientRect(), alta = cv.clientHeight, mezzo = .335*alta/posto.height;
+          var su = 1 - (posto.top+posto.bottom)/alta, largo = Math.min(Math.max(1, (mezzo*asp*16.2+1.3)/5.6), 1.9);
           var o = Math.sin(T*.35)*.05, cam = [Math.sin(o)*16.2, 8.6+Math.sin(T*.5)*.15, Math.cos(o)*16.2], mira = [0,4.6,0];
           // terna della camera
           var z = unita([cam[0]-mira[0],cam[1]-mira[1],cam[2]-mira[2]]), x = unita([z[2],0,-z[0]]), y = [z[1]*x[2]-z[2]*x[1], z[2]*x[0]-z[0]*x[2], z[0]*x[1]-z[1]*x[0]];
           function proietta(p) {
             var d = [p[0]-cam[0],p[1]-cam[1],p[2]-cam[2]], pz = -(d[0]*z[0]+d[1]*z[1]+d[2]*z[2]);
-            return [(d[0]*x[0]+d[1]*x[1]+d[2]*x[2])/pz/mezzo/asp, (d[0]*y[0]+d[1]*y[1]+d[2]*y[2])/pz/mezzo, H/(pz*mezzo)];
+            return [(d[0]*x[0]+d[1]*x[1]+d[2]*x[2])/pz/mezzo/asp, (d[0]*y[0]+d[1]*y[1]+d[2]*y[2])/pz/mezzo + su, H/(pz*mezzo)];
           }
           var pal = palla(t); pal[0] *= entra(t, largo); var v = Math.min(t,1.6);
           var g = (v-1.0)*.85, i1 = -.16+(v-1.0)*.62, cg = Math.cos(g), sg = Math.sin(g), ci = Math.cos(i1), si = Math.sin(i1), cx = Math.cos(.10), sx = -Math.sin(.10);
@@ -951,7 +959,7 @@
           gl.uniform3fv(U.uCam,cam); gl.uniform3fv(U.uPalla,pal);
           gl.uniformMatrix3fv(U.uVista,false,[x[0],x[1],x[2],y[0],y[1],y[2],z[0],z[1],z[2]]);
           gl.uniformMatrix3fv(U.uRot,false,X.concat(Y2,Z2)); gl.uniform1i(U.uScritta,0);
-          gl.uniform1f(U.uVis, Math.min(Math.max((2.95-t)/.35,0),1));
+          gl.uniform1f(U.uVis, Math.min(Math.max((2.95-t)/.35,0), t*4, 1)); gl.uniform1f(U.uSu,su); gl.uniform1f(U.uAlto, 1-posto.top/alta);
           gl.drawArrays(gl.TRIANGLES,0,3);
 
           var k = 0;
@@ -987,7 +995,7 @@
 
       function spegni() {
         attiva = false; generazione++; cancelAnimationFrame(giro); clearTimeout(avvio);
-        scheda().classList.remove('scena');
+        scheda().classList.remove('scena'); document.getElementById('attesa-scena').className = '';
         var e = gl && gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); gl = null;
       }
 
@@ -1009,6 +1017,7 @@
       <div class="login-bg-grad"></div>
       <div class="login-rays"></div>
       <div class="login-bubbles" id="login-bubbles"></div>
+      <canvas id="attesa-scena"></canvas>
     </div>
     <div class="login-inner">
       <div class="login-crest lg-reveal lg-d1">
@@ -1018,7 +1027,7 @@
       <div class="login-brand lg-reveal lg-d2">FIRS <span>UWR</span></div>
       <div class="login-sub lg-reveal lg-d2">Portale</div>
       <div class="login-card lg-reveal lg-d3" id="auto-login-card" style="display:none;">
-        <div class="att-vista" aria-hidden="true"><canvas id="attesa-scena"></canvas></div>
+        <div class="att-vista"></div>
         <div class="att-stato" role="status">
           <div class="att-gia">Accesso già effettuato</div>
           <div class="att-load">Loading <span class="att-punti" aria-hidden="true"><i></i><i></i><i></i></span></div>
