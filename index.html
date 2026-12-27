@@ -2014,6 +2014,7 @@
     // Richiesta al primo ingresso dall'icona: una volta per atleta su ogni telefono. Il sì finale lo dà
     // il telefono: se la persona nega, o se qualcosa non va, nell'app si entra lo stesso.
     var LS_NT_CHIESTO = 'firsNotificheChiesto';
+    var LS_NT_INIZIATA = 'firsNotificheIniziata';   // chi ha già toccato "Attiva" su questo telefono
     function _ntRicordaChiesto() { try { localStorage.setItem(LS_NT_CHIESTO, sEmail); } catch(e) {} }
     function _ntPopup() {
       var chiesto = '';
@@ -2024,6 +2025,10 @@
       b.disabled = false; b.style.display = ''; b.innerText = 'Attiva le notifiche';
       document.getElementById('nt-ov-err').style.display = 'none';
       document.getElementById('nt-ov-entra').style.display = 'none';
+      // Aveva già toccato "Attiva" e il permesso c'è: si completa da soli, senza richiederlo
+      var iniziata = '';
+      try { iniziata = localStorage.getItem(LS_NT_INIZIATA); } catch(e) {}
+      if (iniziata === sEmail && Notification.permission === 'granted') { cambiaNotifiche(); return; }
       document.getElementById('nt-ov').style.display = 'flex';
     }
     function _ntChiudiPopup() { document.getElementById('nt-ov').style.display = 'none'; }
@@ -2081,6 +2086,7 @@
         if (!r || !r.success) { ko((r && r.error) || ERR_RETE); return; }
         try { localStorage.setItem(LS_NOTIFICHE, JSON.stringify({ email: chi, telefono: s.endpoint, quando: Date.now() })); } catch(e) {}
         ntAttive = true; ntOccupato = false; _ntStato();
+        if (r.avviso) _ntMostra('Promemoria attivi, ma il controllo automatico è fermo', 'Avvisa Andrea: ' + r.avviso, false);
         _ntRicordaChiesto(); _ntChiudiPopup();
       }, ko);
     }
@@ -2103,14 +2109,23 @@
       for (var i = 0; i < b.length; i++) byte[i] = b.charCodeAt(i);
       _ntMostra('Attivazione…', 'Se il telefono lo chiede, scegli Consenti', false);
       // Subito, dentro il tocco: l'iPhone altrimenti non mostra la richiesta
-      ntGestore.subscribe({ userVisibleOnly: true, applicationServerKey: byte }).then(function(s) {
+      try { localStorage.setItem(LS_NT_INIZIATA, chi); } catch(e) {}
+      var opzioni = { userVisibleOnly: true, applicationServerKey: byte };
+      ntGestore.subscribe(opzioni).catch(function(e) {
+        // Permesso dato ma iscrizione non riuscita: capita subito dopo il primo "Consenti". Si riprova da capo.
+        if (Notification.permission !== 'granted') throw e;
+        return new Promise(function(ok){ setTimeout(ok, 1500); })
+          .then(function(){ return ntGestore.getSubscription(); })
+          .then(function(s){ return s ? s.unsubscribe() : null; })
+          .then(function(){ return ntGestore.subscribe(opzioni); });
+      }).then(function(s) {
         if (sEmail !== chi) return;
         _ntSalva(s, _ntErrore);
-      }).catch(function() {
+      }).catch(function(e) {
         if (sEmail !== chi) return;
         _ntErrore('Notification' in window && Notification.permission === 'denied'
           ? 'Le hai bloccate: riattivale nelle impostazioni del telefono, alla voce Notifiche'
-          : 'Il telefono non ha risposto. Tocca per riprovare');
+          : 'Il telefono non ha completato l\'attivazione. Tocca per riprovare (' + (e && e.name) + ': ' + String(e && e.message).slice(0, 120) + ')');
       });
     }
 
