@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>FIRS UWR · Prova notifiche</title>
+<meta http-equiv="Content-Security-Policy" content="connect-src https://script.google.com https://script.googleusercontent.com; object-src 'none'">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Prova B">
+<meta name="theme-color" content="#050c18">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#050c18;color:#eaf2ff;font:17px/1.45 -apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 24px) 20px calc(env(safe-area-inset-bottom) + 24px)}
+main{max-width:480px;margin:auto}
+h1{font-size:26px;margin:0 0 4px}
+h2{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;color:#b6c5dc}
+section{background:#0f1c33;border:1px solid #223657;border-radius:16px;padding:18px;margin:16px 0}
+button,a.b{display:block;width:100%;min-height:52px;padding:14px;border:0;border-radius:12px;background:#38b6ff;color:#04101f;font:600 17px/1.3 -apple-system,system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
+button:disabled{opacity:.45}
+button.sec{background:#223657;color:#eaf2ff}
+button+button{margin-top:10px}
+#esito{font-weight:600;color:#eaf2ff;margin:14px 0 0}
+#esito.no{color:#ff9c9c}#esito.si{color:#7be3a4}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,Menlo,monospace;color:#b6c5dc;margin:0 0 12px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Prova notifiche</h1>
+<p id="dove"></p>
+
+<div id="safari" hidden>
+  <section>
+    <h2>Icona A, con il profilo</h2>
+    <p>Come quella installata oggi su alcuni iPhone. Scarica, poi apri Impostazioni, tocca "Profilo scaricato" e Installa.</p>
+    <a class="b" href="prova.mobileconfig">Scarica icona A</a>
+  </section>
+  <section>
+    <h2>Icona B, da Safari</h2>
+    <p>Tocca Condividi, poi "Aggiungi alla schermata Home". Se compare "Apri come app web", lascialo attivo.</p>
+  </section>
+  <p>Poi apri ognuna delle due icone dalla schermata Home e segui i pulsanti.</p>
+</div>
+
+<div id="app" hidden>
+  <section>
+    <button id="attiva" disabled>1. Attiva notifiche</button>
+    <button id="invia" disabled>2. Inviami una notifica</button>
+    <p id="esito" role="status"></p>
+  </section>
+  <section>
+    <h2>Dettagli tecnici</h2>
+    <pre id="dettagli"></pre>
+    <button id="copia" class="sec">Copia dettagli</button>
+  </section>
+</div>
+</main>
+<script>
+(function () {
+  var SERVER = 'https://script.google.com/macros/s/AKfycbzhb2IBWksaelKOCU9nh7OBkAdKu1SsCyBqjuWWJfk1jhwo6KhAslbYnHD0kRbD_UXu/exec';
+  var ATTESA = 15;
+  var $ = function (id) { return document.getElementById(id); };
+  var q = new URLSearchParams(location.search);
+  var icona = q.get('icona') === 'profilo' ? 'profilo' : 'home';
+  var nome = icona === 'profilo' ? 'icona A (profilo)' : 'icona B (Safari)';
+  var daIcona = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  var chiave = null, gestore = null, iscrizione = null, errori = [];
+
+  if (!daIcona) {
+    $('dove').textContent = 'Sei nel browser. Installa le due icone di prova: l\'app della squadra non viene toccata.';
+    $('safari').hidden = false;
+    return;
+  }
+  $('dove').textContent = 'Aperta da: ' + nome;
+  $('app').hidden = false;
+
+  function dettagli() {
+    $('dettagli').textContent = [
+      'Icona: ' + nome,
+      'Aperta come app: sì',
+      'Notifiche previste: ' + ('Notification' in window ? 'sì, permesso ' + Notification.permission : 'NO'),
+      'Service worker: ' + ('serviceWorker' in navigator ? 'sì' : 'NO'),
+      'Push della pagina: ' + (window.pushManager ? 'sì' : 'NO'),
+      'Telefono iscritto: ' + (iscrizione ? 'sì, ' + iscrizione.endpoint.split('/')[2] : 'no'),
+      'Server: ' + (chiave ? 'pronto' : 'non ancora'),
+      navigator.userAgent
+    ].concat(errori).join('\n');
+  }
+  function esito(testo, tipo) { $('esito').textContent = testo; $('esito').className = tipo || ''; dettagli(); }
+  function guasto(testo, err) { errori.push('Errore: ' + (err && (err.name + ' ' + err.message))); esito(testo, 'no'); }
+
+  function server(dati) {
+    return fetch(SERVER, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(dati) })
+      .then(function (r) { return r.json(); })
+      .then(function (r) { if (r.errore) throw new Error(r.errore); return r; });
+  }
+  function byte(s) {
+    s = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(s, function (c) { return c.charCodeAt(0); });
+  }
+  function conTempo(p, ms) {
+    return Promise.race([p, new Promise(function (_, no) { setTimeout(function () { no(new Error('tempo scaduto')); }, ms); })]);
+  }
+  // Prima il service worker (serve anche su Android), altrimenti il push diretto della pagina (iOS 18.4+)
+  function trovaGestore() {
+    var sw = 'serviceWorker' in navigator
+      ? conTempo(navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }), 8000)
+          .then(function (r) { return r.pushManager; })
+          .catch(function (e) { errori.push('Service worker: ' + e.message); })
+      : Promise.resolve();
+    return sw.then(function (g) { return g || window.pushManager || null; });
+  }
+
+  dettagli();
+  esito('Preparo la prova…');
+  trovaGestore().then(function (g) {
+    gestore = g;
+    if (!g || !('Notification' in window)) { esito('Da questa icona le notifiche non sono possibili. Manda i dettagli qui sotto.', 'no'); return; }
+    return Promise.all([g.getSubscription(), server({ azione: 'chiave' })]).then(function (r) {
+      iscrizione = r[0]; chiave = r[1].chiave;
+      if (iscrizione && Notification.permission === 'granted') {
+        $('invia').disabled = false; esito(q.get('da') === 'notifica' ? 'Aperta dalla notifica: funziona tutto.' : 'Notifiche già attive. Premi il pulsante 2.', 'si');
+      } else { iscrizione = null; $('attiva').disabled = false; esito('Premi il pulsante 1 e scegli Consenti.'); }
+    });
+  }).catch(function (e) { guasto('Il server di prova non risponde. Forse manca ancora l\'autorizzazione su Google.', e); });
+
+  $('attiva').onclick = function () {
+    $('attiva').disabled = true;
+    // subito dentro il tocco: iPhone lo richiede
+    gestore.subscribe({ userVisibleOnly: true, applicationServerKey: byte(chiave) }).then(function (s) {
+      iscrizione = s; $('invia').disabled = false; esito('Notifiche attive. Ora premi il pulsante 2.', 'si');
+    }).catch(function (e) {
+      $('attiva').disabled = false;
+      guasto(Notification.permission === 'denied' ? 'Permesso negato: riattivalo in Impostazioni, Notifiche.' : 'Attivazione non riuscita. Manda i dettagli qui sotto.', e);
+    });
+  };
+
+  $('invia').onclick = function () {
+    $('invia').disabled = true;
+    esito('Blocca subito il telefono: la notifica parte tra ' + ATTESA + ' secondi.');
+    server({ azione: 'invia', icona: icona, attesa: ATTESA, iscrizione: iscrizione.toJSON() }).then(function (r) {
+      errori.push('Invio: ' + r.codice + ' ' + r.risposta);
+      if (r.ok) esito('Inviata: Apple l\'ha accettata. Ti è arrivata?', 'si');
+      else esito('Apple ha rifiutato l\'invio (codice ' + r.codice + ').', 'no');
+    }).catch(function (e) {
+      // bloccando il telefono la risposta può perdersi: l'invio parte lo stesso
+      errori.push('Risposta persa: ' + e.message); esito('Se la notifica è arrivata, va bene così.');
+    }).then(function () { $('invia').disabled = false; });
+  };
+
+  $('copia').onclick = function () {
+    navigator.clipboard.writeText($('dettagli').textContent).then(function () { $('copia').textContent = 'Copiato'; });
+  };
+})();
+</script>
+</body>
+</html>
