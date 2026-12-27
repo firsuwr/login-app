@@ -1521,17 +1521,17 @@
     <div class="cal-sheet" onclick="event.stopPropagation()">
       <div class="cal-grab"></div>
       <div class="cal-head">
-        <span class="cal-ico">🧾</span>
+        <span class="cal-ico" id="riepilogo-ordine-ico">🧾</span>
         <div>
-          <div class="cal-title">Riepilogo ordine</div>
-          <div class="cal-sub">Controlla prima di confermare</div>
+          <div class="cal-title" id="riepilogo-ordine-titolo">Riepilogo ordine</div>
+          <div class="cal-sub" id="riepilogo-ordine-sub">Controlla prima di confermare</div>
         </div>
       </div>
       <div id="riepilogo-ordine-list"></div>
       <div id="riepilogo-ordine-totali" style="margin:6px 0 2px;"></div>
       <div class="cal-note" id="riepilogo-ordine-note"></div>
       <button class="btn-cta" id="btn-conferma-ordine" onclick="confermaInvioOrdine()" style="margin-bottom:9px;">✅ Conferma e invia</button>
-      <button class="cal-close" onclick="chiudiRiepilogoOrdine()">Annulla, torna indietro</button>
+      <button class="cal-close" id="btn-chiudi-riepilogo" onclick="chiudiRiepilogoOrdine()">Annulla, torna indietro</button>
     </div>
   </div>
 
@@ -2427,13 +2427,29 @@
 
       var totEl = document.getElementById('riepilogo-ordine-totali');
       totEl.innerHTML = _rigaTotali(totaleClient, null, null);
+      _vestiRiepilogo(false);
       document.getElementById('riepilogo-ordine-overlay').style.display = 'flex';
 
       // Il contributo società dipende da quanto l'atleta ha già usato in
       // stagione: serve il server. Il totale sopra intanto è già corretto.
       chiama('calcolaCostoOrdine', [richieste], function(res){
+        if (_pendingRichieste !== richieste) return;   // intanto è stato aperto un altro ordine
         if (res && res.success) totEl.innerHTML = _rigaTotali(res.totale, res.contributo, res.aCarico);
-      }, function(){ /* resta il totale senza il dettaglio contributo */ });
+        else senzaCosto();
+      }, senzaCosto);
+      function senzaCosto() {
+        if (_pendingRichieste !== richieste) return;
+        totEl.innerHTML = '<div class="ord-totale-riga"><span>Importo da pagare non disponibile ora: chiedi alla società.</span></div>';
+      }
+    }
+
+    // Stessa finestra per i due momenti: prima dell'invio (da confermare) e dopo (resoconto).
+    function _vestiRiepilogo(inviato) {
+      document.getElementById('riepilogo-ordine-ico').innerText = inviato ? '✅' : '🧾';
+      document.getElementById('riepilogo-ordine-titolo').innerText = inviato ? 'Richiesta inviata' : 'Riepilogo ordine';
+      document.getElementById('riepilogo-ordine-sub').innerText = inviato ? 'Ecco quanto devi pagare' : 'Controlla prima di confermare';
+      document.getElementById('btn-conferma-ordine').style.display = inviato ? 'none' : '';
+      document.getElementById('btn-chiudi-riepilogo').innerText = inviato ? 'Ho capito' : 'Annulla, torna indietro';
     }
 
     function chiudiRiepilogoOrdine() {
@@ -2447,9 +2463,9 @@
       var h = '<div class="ord-totale-riga"><span>Totale capi</span><span>€' + _euro(totale) + '</span></div>';
       if (contributo != null && contributo > 0) {
         h += '<div class="ord-totale-riga"><span>Contributo società</span><span>− €' + _euro(contributo) + '</span></div>';
-        h += '<div class="ord-totale-riga finale"><span>A tuo carico</span><span>€' + _euro(aCarico) + '</span></div>';
+        h += '<div class="ord-totale-riga finale"><span>Da pagare</span><span>€' + _euro(aCarico) + '</span></div>';
       } else if (contributo === 0) {
-        h += '<div class="ord-totale-riga finale"><span>A tuo carico</span><span>€' + _euro(totale) + '</span></div>';
+        h += '<div class="ord-totale-riga finale"><span>Da pagare</span><span>€' + _euro(totale) + '</span></div>';
       } else {
         h += '<div class="ord-totale-riga" style="font-style:italic;">Calcolo contributo società…</div>';
       }
@@ -2474,6 +2490,10 @@
           ['dv-chk-costume','dv-chk-maglietta','dv-chk-slip','dv-chk-calotta','dv-chk-felpa','dv-chk-pant'].forEach(function(id){ var e=document.getElementById(id); if(e){ e.checked = false; var c=e.closest('.shop-card'); if(c) c.classList.remove('sel'); } });
           ['dv-qta-felpa','dv-qta-pant'].forEach(function(id){ var q=document.getElementById(id); if(q) q.value='1'; });
           _resetColoriDivisa();
+          if (_pendingRichieste === richieste) {   // resoconto: resta aperto finché non lo chiude lui
+            _vestiRiepilogo(true);
+            document.getElementById('riepilogo-ordine-overlay').style.display = 'flex';
+          }
           setTimeout(function(){ s.style.display='none'; }, 4000);
         } else { s.style.color='var(--err)'; s.innerText='❌ '+((res && res.error) || 'Errore.'); }
       }, function(t){
