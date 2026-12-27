@@ -1104,6 +1104,16 @@
     </div>
   </div>
 
+  <div class="priv-ov" id="nt-ov" style="z-index:9999;" role="dialog" aria-modal="true" aria-labelledby="nt-ov-tit">
+    <div class="priv-box">
+      <div class="reg-tit" id="nt-ov-tit">🔔 Attiva le notifiche</div>
+      <p class="reg-sub">Ti avvisiamo un'ora prima dell'allenamento, solo se non hai ancora segnato la presenza. Tocca il pulsante e poi scegli Consenti.</p>
+      <button class="btn-cta" id="btn-nt-ov" type="button" onclick="attivaDalPopup()">Attiva le notifiche</button>
+      <div class="login-err" id="nt-ov-err" role="alert"></div>
+      <button class="priv-esci" id="nt-ov-entra" type="button" onclick="_ntChiudiPopup()" style="display:none;">Entra nell'app</button>
+    </div>
+  </div>
+
   <div class="priv-ov" id="priv-ov" role="dialog" aria-modal="true" aria-labelledby="priv-tit">
     <div class="priv-box">
       <div class="reg-tit" id="priv-tit">🔒 Consenso privacy</div>
@@ -1986,6 +1996,7 @@
     function _ntDimentica() {
       try { localStorage.removeItem(LS_NOTIFICHE); } catch(e) {}
       ntAttive = false; ntOccupato = false; ntChiave = '';
+      _ntChiudiPopup();
       document.getElementById('btn-notifiche').style.display = 'none';
     }
     function _ntMostra(titolo, testo, freccia) {
@@ -1998,7 +2009,39 @@
       if (ntAttive) _ntMostra('Promemoria attivi', "Avviso 1 ora prima se non hai risposto. Tocca per disattivarli", false);
       else _ntMostra('Attiva i promemoria', "Un avviso 1 ora prima dell'allenamento, se non hai ancora risposto", true);
     }
-    function _ntErrore(testo) { ntOccupato = false; _ntMostra('Notifiche non attivate', testo, true); }
+    function _ntErrore(testo) { ntOccupato = false; _ntMostra('Notifiche non attivate', testo, true); _ntErrorePopup(testo); }
+
+    // Richiesta al primo ingresso dall'icona: una volta per atleta su ogni telefono. Il sì finale lo dà
+    // il telefono: se la persona nega, o se qualcosa non va, nell'app si entra lo stesso.
+    var LS_NT_CHIESTO = 'firsNotificheChiesto';
+    function _ntRicordaChiesto() { try { localStorage.setItem(LS_NT_CHIESTO, sEmail); } catch(e) {} }
+    function _ntPopup() {
+      var chiesto = '';
+      try { chiesto = localStorage.getItem(LS_NT_CHIESTO); } catch(e) {}
+      var icona = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+      if (ntAttive || !icona || chiesto === sEmail || Notification.permission === 'denied') return;
+      var b = document.getElementById('btn-nt-ov');
+      b.disabled = false; b.style.display = ''; b.innerText = 'Attiva le notifiche';
+      document.getElementById('nt-ov-err').style.display = 'none';
+      document.getElementById('nt-ov-entra').style.display = 'none';
+      document.getElementById('nt-ov').style.display = 'flex';
+    }
+    function _ntChiudiPopup() { document.getElementById('nt-ov').style.display = 'none'; }
+    function _ntErrorePopup(testo) {
+      var b = document.getElementById('btn-nt-ov'), err = document.getElementById('nt-ov-err');
+      b.disabled = false; b.innerText = 'Riprova';
+      if (Notification.permission === 'denied') { b.style.display = 'none'; _ntRicordaChiesto(); }   // il telefono non lo richiede più
+      err.innerText = testo; err.style.display = 'block';
+      document.getElementById('nt-ov-entra').style.display = 'block';
+    }
+    function attivaDalPopup() {
+      var b = document.getElementById('btn-nt-ov');
+      b.disabled = true; b.innerText = 'Attivazione…';
+      document.getElementById('nt-ov-err').style.display = 'none';
+      // Se il telefono non risponde, nessuno resta chiuso fuori
+      setTimeout(function(){ document.getElementById('nt-ov-entra').style.display = 'block'; }, 15000);
+      cambiaNotifiche();
+    }
 
     function _preparaNotifiche(chiave) {
       if (!chiave || location.origin !== WRAPPER_ORIGIN) return;
@@ -2024,6 +2067,7 @@
           var salvata = _ntLeggi();
           ntAttive = !!s && Notification.permission === 'granted' && salvata.email === chi;
           _ntStato();
+          _ntPopup();
           // Il telefono può cambiare indirizzo da solo: si riscrive se è diverso, e comunque ogni settimana
           if (ntAttive && (salvata.telefono !== s.endpoint || Date.now() - salvata.quando > 7 * 24 * 3600 * 1000)) _ntSalva(s, function(){});
         });
@@ -2037,6 +2081,7 @@
         if (!r || !r.success) { ko((r && r.error) || ERR_RETE); return; }
         try { localStorage.setItem(LS_NOTIFICHE, JSON.stringify({ email: chi, telefono: s.endpoint, quando: Date.now() })); } catch(e) {}
         ntAttive = true; ntOccupato = false; _ntStato();
+        _ntRicordaChiesto(); _ntChiudiPopup();
       }, ko);
     }
 
