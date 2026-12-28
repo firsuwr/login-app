@@ -2013,21 +2013,22 @@
     // Richiesta al primo ingresso dall'icona: una volta per atleta su ogni telefono. Il sì finale lo dà
     // il telefono: se la persona nega, o se qualcosa non va, nell'app si entra lo stesso.
     var LS_NT_CHIESTO = 'firsNotificheChiesto';
-    var LS_NT_INIZIATA = 'firsNotificheIniziata';   // chi ha già toccato "Attiva" su questo telefono
+    // Spenti di proposito dal pulsante: solo in questo caso non si riaccendono da soli (uno per atleta)
+    function _ntChiaveSpenti() { return 'firsNotificheSpente:' + sEmail; }
+    function _ntSpenti() { try { return localStorage.getItem(_ntChiaveSpenti()) === '1'; } catch(e) { return false; } }
+    function _ntSegnaSpenti(si) {
+      try { si ? localStorage.setItem(_ntChiaveSpenti(), '1') : localStorage.removeItem(_ntChiaveSpenti()); } catch(e) {}
+    }
     function _ntRicordaChiesto() { try { localStorage.setItem(LS_NT_CHIESTO, sEmail); } catch(e) {} }
     function _ntPopup() {
       var chiesto = '';
       try { chiesto = localStorage.getItem(LS_NT_CHIESTO); } catch(e) {}
       var icona = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-      if (ntAttive || !icona || chiesto === sEmail || Notification.permission === 'denied') return;
+      if (ntAttive || !icona || chiesto === sEmail || Notification.permission !== 'default') return;
       var b = document.getElementById('btn-nt-ov');
       b.disabled = false; b.style.display = ''; b.innerText = 'Attiva le notifiche';
       document.getElementById('nt-ov-err').style.display = 'none';
       document.getElementById('nt-ov-entra').style.display = 'none';
-      // Aveva già toccato "Attiva" e il permesso c'è: si completa da soli, senza richiederlo
-      var iniziata = '';
-      try { iniziata = localStorage.getItem(LS_NT_INIZIATA); } catch(e) {}
-      if (iniziata === sEmail && Notification.permission === 'granted') { cambiaNotifiche(); return; }
       document.getElementById('nt-ov').style.display = 'flex';
     }
     function _ntChiudiPopup() { document.getElementById('nt-ov').style.display = 'none'; }
@@ -2071,6 +2072,8 @@
           var salvata = _ntLeggi();
           ntAttive = !!s && Notification.permission === 'granted' && salvata.email === chi;
           _ntStato();
+          // Il telefono ha già dato il permesso: si attivano da soli, senza toccare niente
+          if (!ntAttive && Notification.permission === 'granted' && !_ntSpenti()) { cambiaNotifiche(true); return; }
           _ntPopup();
           // Il telefono può cambiare indirizzo da solo: si riscrive se è diverso, e comunque ogni settimana
           if (ntAttive && (salvata.telefono !== s.endpoint || Date.now() - salvata.quando > 7 * 24 * 3600 * 1000)) _ntSalva(s, function(){});
@@ -2085,12 +2088,12 @@
         if (!r || !r.success) { ko((r && r.error) || ERR_RETE); return; }
         try { localStorage.setItem(LS_NOTIFICHE, JSON.stringify({ email: chi, telefono: s.endpoint, quando: Date.now() })); } catch(e) {}
         ntAttive = true; ntOccupato = false; _ntStato();
-        if (r.avviso) _ntMostra('Promemoria attivi, ma il controllo automatico è fermo', 'Avvisa Andrea: ' + r.avviso, false);
         _ntRicordaChiesto(); _ntChiudiPopup();
       }, ko);
     }
 
-    function cambiaNotifiche() {
+    // daSoli: accensione automatica. Se non riesce resta il pulsante, e si riprova alla prossima apertura.
+    function cambiaNotifiche(daSoli) {
       if (ntOccupato || !ntGestore || !ntChiave) return;
       var chi = sEmail;
       ntOccupato = true;
@@ -2099,16 +2102,17 @@
         chiama('togliNotifiche', [_ntTelefono()], function(r) {
           if (sEmail !== chi) return;
           ntOccupato = false;
-          if (r && r.success) { try { localStorage.removeItem(LS_NOTIFICHE); } catch(e) {} ntAttive = false; }
+          if (r && r.success) { try { localStorage.removeItem(LS_NOTIFICHE); } catch(e) {} ntAttive = false; _ntSegnaSpenti(true); }
           _ntStato();
         }, function(){ ntOccupato = false; _ntStato(); });
         return;
       }
       var b = atob(ntChiave.replace(/-/g, '+').replace(/_/g, '/')), byte = new Uint8Array(b.length);
       for (var i = 0; i < b.length; i++) byte[i] = b.charCodeAt(i);
-      _ntMostra('Attivazione…', 'Se il telefono lo chiede, scegli Consenti', false);
-      // Subito, dentro il tocco: l'iPhone altrimenti non mostra la richiesta
-      try { localStorage.setItem(LS_NT_INIZIATA, chi); } catch(e) {}
+      _ntMostra('Attivazione…', daSoli ? '' : 'Se il telefono lo chiede, scegli Consenti', false);
+      if (!daSoli) _ntSegnaSpenti(false);
+      var errore = daSoli ? function() { ntOccupato = false; _ntStato(); } : _ntErrore;
+      // Subito, dentro il tocco: senza il permesso l'iPhone altrimenti non mostra la richiesta
       var opzioni = { userVisibleOnly: true, applicationServerKey: byte };
       ntGestore.subscribe(opzioni).catch(function(e) {
         // Permesso dato ma iscrizione non riuscita: capita subito dopo il primo "Consenti". Si riprova da capo.
@@ -2119,10 +2123,10 @@
           .then(function(){ return ntGestore.subscribe(opzioni); });
       }).then(function(s) {
         if (sEmail !== chi) return;
-        _ntSalva(s, _ntErrore);
+        _ntSalva(s, errore);
       }).catch(function(e) {
         if (sEmail !== chi) return;
-        _ntErrore('Notification' in window && Notification.permission === 'denied'
+        errore('Notification' in window && Notification.permission === 'denied'
           ? 'Le hai bloccate: riattivale nelle impostazioni del telefono, alla voce Notifiche'
           : 'Il telefono non ha completato l\'attivazione. Tocca per riprovare (' + (e && e.name) + ': ' + String(e && e.message).slice(0, 120) + ')');
       });
