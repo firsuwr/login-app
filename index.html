@@ -2240,7 +2240,7 @@
       b.disabled=true; b.innerText='⏳ Salvataggio...';
       chiama('aggiornaDatiAtleta', [calotta, altezza, peso, ruolo, nascita, paypal, iban], function(res){
         b.disabled=false; b.innerText='Salva Dati'; s.style.display='block';
-        if (res.success) { numeroDivisa = /^\d$/.test(calotta) ? '0'+calotta : calotta; _hintNumeroDivisa(); s.style.color='var(--ok)'; s.innerText='✅ Salvato!'; if (ruolo) { sRuolo=ruolo; document.getElementById('sel-ruolo-all').value=ruolo; } }
+        if (res.success) { numeroDivisa = /^\d$/.test(calotta) ? '0'+calotta : calotta; _hintNumeroDivisa(); s.style.color='var(--ok)'; s.innerText='✅ Salvato!'+(res.avviso ? ' ⚠️ '+res.avviso : ''); if (ruolo) { sRuolo=ruolo; document.getElementById('sel-ruolo-all').value=ruolo; } }
         else { s.style.color='var(--err)'; s.innerText='❌ '+res.error; }
       }, function(t){ b.disabled=false; b.innerText='Salva Dati'; s.style.display='block'; s.style.color='var(--err)'; s.innerText='❌ '+t; });
     }
