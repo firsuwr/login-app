@@ -194,6 +194,10 @@
     #login-box.reg .login-crest { margin-bottom:18px; }
     #login-box.reg .login-crest .nt-capp, #login-box.reg .nt-augurio,
     #login-box.reg .login-eyebrow, #login-box.reg .login-brand, #login-box.reg .login-sub, #login-box.reg .login-foot { display:none; }
+    .pw-mostra { display:flex; align-items:center; gap:7px; margin:-4px 0 14px; font-size:12px; color:var(--soft); }
+    .pw-mostra input { width:auto; margin:0; }
+    /* Presente ma invisibile: con display:none il telefono non sa di chi è la password e non aggiorna quella salvata */
+    .pw-utente { position:absolute; width:1px; height:1px; padding:0; border:0; opacity:0; pointer-events:none; }
     .reg-tit { font-family:'Exo 2',sans-serif; font-size:19px; font-weight:800; color:var(--text); margin-bottom:4px; }
     .reg-sub { font-size:12.5px; line-height:1.45; color:var(--soft); margin-bottom:16px; }
     .reg-priv { font-size:12px; line-height:1.5; color:var(--soft); }
@@ -1036,11 +1040,12 @@
       <div class="login-card lg-reveal lg-d3" id="prima-pw-card" style="display:none;">
         <p style="color:var(--soft);font-size:13px;margin-bottom:14px;">🔑 Stai usando la password iniziale. Scegline una tua per entrare: la userai anche le prossime volte.</p>
         <form autocomplete="on" onsubmit="salvaPrimaPassword(); return false;">
-          <input type="email" id="prima-pw-email" autocomplete="username" readonly style="display:none;">
+          <input type="email" class="pw-utente" id="prima-pw-email" autocomplete="username" readonly tabindex="-1" aria-hidden="true">
           <label class="f-label" for="prima-pw-nuova">Nuova password</label>
           <input class="f-input" type="password" id="prima-pw-nuova" placeholder="Min. 4 caratteri" autocomplete="new-password">
           <label class="f-label" for="prima-pw-conferma">Ripeti la nuova password</label>
           <input class="f-input" type="password" id="prima-pw-conferma" placeholder="Ripeti" autocomplete="new-password">
+          <label class="pw-mostra"><input type="checkbox" onchange="mostraPw(this,['prima-pw-nuova','prima-pw-conferma'])"> Mostra password</label>
           <button class="btn-cta" id="btn-prima-pw" type="submit">Salva ed entra</button>
         </form>
         <div class="login-err" id="prima-pw-error"></div>
@@ -1051,13 +1056,39 @@
           <input class="f-input" type="email" id="inp-email" name="email" placeholder="nome@esempio.com" autocomplete="username" autocapitalize="none" autocorrect="off" inputmode="email">
           <label class="f-label" for="inp-password">Password</label>
           <input class="f-input" type="password" id="inp-password" name="password" placeholder="La tua password" autocomplete="current-password">
+          <label class="pw-mostra"><input type="checkbox" id="chk-mostra-pw" onchange="mostraPw(this,['inp-password'])"> Mostra password</label>
           <button class="btn-cta" id="btn-login" type="submit">Accedi <span class="lg-arw">→</span></button>
         </form>
         <label class="login-ricorda" style="display:flex;align-items:center;gap:7px;margin-top:12px;font-size:12px;color:var(--soft);">
           <input type="checkbox" id="chk-ricordami" checked style="width:auto;margin:0;"> Resta connesso su questo dispositivo
         </label>
         <div class="login-err" id="login-error"></div>
-        <div class="login-reg">Nuovo giocatore? <button type="button" onclick="apriRegistrazione()">Registrati</button></div>
+        <div class="login-reg"><button type="button" onclick="apriRecupero()">Password dimenticata?</button></div>
+        <div class="login-reg" style="margin-top:4px;">Nuovo giocatore? <button type="button" onclick="apriRegistrazione()">Registrati</button></div>
+      </div>
+      <div class="login-card" id="rec-card" style="display:none;">
+        <div class="reg-tit">Password dimenticata</div>
+        <form id="rec-form-mail" autocomplete="on" novalidate onsubmit="inviaCodice(); return false;">
+          <p class="reg-sub">Scrivi la mail con cui sei registrato: ti mandiamo un codice per scegliere una password nuova.</p>
+          <label class="f-label" for="rec-email">Email</label>
+          <input class="f-input" type="email" id="rec-email" placeholder="nome@esempio.com" autocomplete="username" autocapitalize="none" autocorrect="off" inputmode="email" maxlength="80">
+          <button class="btn-cta" id="btn-rec-mail" type="submit">Mandami il codice</button>
+        </form>
+        <form id="rec-form-cod" autocomplete="on" novalidate onsubmit="salvaRecupero(); return false;" style="display:none;">
+          <p class="reg-sub">Codice inviato a <b id="rec-a"></b>. Vale 15 minuti. Se non lo vedi, guarda anche nello spam.</p>
+          <input type="email" class="pw-utente" id="rec-utente" autocomplete="username" readonly tabindex="-1" aria-hidden="true">
+          <label class="f-label" for="rec-codice">Codice di 6 cifre</label>
+          <input class="f-input" type="text" id="rec-codice" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456">
+          <label class="f-label" for="rec-pw">Nuova password</label>
+          <input class="f-input" type="password" id="rec-pw" placeholder="Min. 4 caratteri" autocomplete="new-password" maxlength="100">
+          <label class="f-label" for="rec-pw2">Ripeti la nuova password</label>
+          <input class="f-input" type="password" id="rec-pw2" placeholder="Ripeti" autocomplete="new-password" maxlength="100">
+          <label class="pw-mostra"><input type="checkbox" id="chk-rec-mostra" onchange="mostraPw(this,['rec-pw','rec-pw2'])"> Mostra password</label>
+          <button class="btn-cta" id="btn-rec-salva" type="submit">Salva ed entra</button>
+        </form>
+        <div class="login-err" id="rec-error" role="alert"></div>
+        <div class="login-reg" id="rec-altro" style="display:none;"><button type="button" onclick="_passoRecupero(1)">Chiedi un altro codice</button></div>
+        <div class="login-reg" style="margin-top:4px;"><button type="button" onclick="chiudiRegistrazione()">← Torna all'accesso</button></div>
       </div>
       <div class="login-card" id="reg-card" style="display:none;">
         <div class="reg-tit">Registrati</div>
@@ -1291,11 +1322,12 @@
         <button class="btn-ghost" onclick="togglePw()">🔑 Cambia Password</button>
         <div class="pw-panel" id="pw-box">
           <label class="f-label">Password attuale</label>
-          <input type="password" class="f-input" id="pw-vecchia" placeholder="Password attuale">
+          <input type="password" class="f-input" id="pw-vecchia" placeholder="Password attuale" autocomplete="current-password">
           <label class="f-label">Nuova password</label>
-          <input type="password" class="f-input" id="pw-nuova" placeholder="Min. 4 caratteri">
+          <input type="password" class="f-input" id="pw-nuova" placeholder="Min. 4 caratteri" autocomplete="new-password">
           <label class="f-label">Conferma nuova password</label>
-          <input type="password" class="f-input" id="pw-conferma" placeholder="Ripeti" style="margin-bottom:12px;">
+          <input type="password" class="f-input" id="pw-conferma" placeholder="Ripeti" autocomplete="new-password" style="margin-bottom:12px;">
+          <label class="pw-mostra"><input type="checkbox" onchange="mostraPw(this,['pw-vecchia','pw-nuova','pw-conferma'])"> Mostra password</label>
           <button class="btn-cta" id="btn-salva-pw" onclick="salvaPassword()">Salva Password</button>
           <p id="pw-status" class="small-status"></p>
         </div>
@@ -1653,9 +1685,70 @@
       }).cambiaPasswordIniziale(email, _primaVecchia, n);
     }
 
+    function mostraPw(casella, campi) {
+      campi.forEach(function(id){ document.getElementById(id).type = casella.checked ? 'text' : 'password'; });
+    }
+
+    // ── Password dimenticata ──────────────────────────────────────────────
+    // Passo 1: la mail, a cui il server manda un codice. Passo 2: codice e password nuova.
+    var _recEmail='';
+    function _erroreRecupero(t) {
+      var e=document.getElementById('rec-error'); e.innerText=t||''; e.style.display=t?'block':'none';
+    }
+    function _passoRecupero(n) {
+      document.getElementById('rec-form-mail').style.display = n===1 ? 'block' : 'none';
+      document.getElementById('rec-form-cod').style.display  = n===2 ? 'block' : 'none';
+      document.getElementById('rec-altro').style.display     = n===2 ? 'block' : 'none';
+      _erroreRecupero('');
+    }
+    function apriRecupero() {
+      document.getElementById('rec-email').value=document.getElementById('inp-email').value.trim();
+      _passoRecupero(1);
+      _mostraSchedaLogin('rec-card');
+    }
+    function inviaCodice() {
+      var email=document.getElementById('rec-email').value.trim(), btn=document.getElementById('btn-rec-mail');
+      if (btn.disabled) return;
+      if (!email) { _erroreRecupero('Scrivi la tua email.'); return; }
+      function fine(t) { btn.disabled=false; btn.innerText='Mandami il codice'; _erroreRecupero(t); }
+      btn.disabled=true; btn.innerText='⏳ Invio...'; _erroreRecupero('');
+      google.script.run.withSuccessHandler(function(res) {
+        if (!res || !res.success) { fine((res && res.error) || ERR_RETE); return; }
+        fine('');
+        _recEmail=email;
+        document.getElementById('rec-a').innerText=email;
+        document.getElementById('rec-utente').value=email;
+        ['rec-codice','rec-pw','rec-pw2'].forEach(function(id){ document.getElementById(id).value=''; });
+        _passoRecupero(2);
+      }).withFailureHandler(function() { fine(ERR_RETE); }).chiediCodicePassword(email);
+    }
+    function salvaRecupero() {
+      var cod=document.getElementById('rec-codice').value.replace(/\s/g,'');
+      var n=document.getElementById('rec-pw').value.trim(), btn=document.getElementById('btn-rec-salva');
+      if (btn.disabled) return;
+      if (!/^\d{6}$/.test(cod)) { _erroreRecupero('Il codice è di 6 cifre: copialo dalla mail.'); return; }
+      if (n.length<4) { _erroreRecupero('La password deve avere almeno 4 caratteri.'); return; }
+      if (n!==document.getElementById('rec-pw2').value.trim()) { _erroreRecupero('Le password non coincidono.'); return; }
+      function fine(t) { btn.disabled=false; btn.innerText='Salva ed entra'; _erroreRecupero(t); }
+      btn.disabled=true; btn.innerText='⏳ Salvataggio...'; _erroreRecupero('');
+      var email=_recEmail;
+      google.script.run.withSuccessHandler(function(res) {
+        if (!res || !res.success) {
+          if (res && res.scaduto) _passoRecupero(1);   // serve un codice nuovo: si torna alla mail
+          fine((res && res.error) || ERR_RETE); return;
+        }
+        fine('');
+        ['rec-codice','rec-pw','rec-pw2'].forEach(function(id){ document.getElementById(id).value=''; });
+        _mostraSchedaLogin('login-card');   // pronto per quando farà Esci
+        sEmail=email; sPassword=res.ricorda||n; sToken=res.token||''; sTokenOra=Date.now();
+        if (document.getElementById('chk-ricordami').checked) _salvaCredenziali(email, sPassword);
+        avviaApp(res);
+      }).withFailureHandler(function() { fine(ERR_RETE); }).confermaCodicePassword(email, cod, n);
+    }
+
     // ── Registrazione nuovi giocatori ─────────────────────────────────────
     function _mostraSchedaLogin(id) {
-      ['login-card','reg-card','reg-fatto'].forEach(function(s){ document.getElementById(s).style.display = (s===id) ? 'block' : 'none'; });
+      ['login-card','rec-card','reg-card','reg-fatto'].forEach(function(s){ document.getElementById(s).style.display = (s===id) ? 'block' : 'none'; });
       var box=document.getElementById('login-box');
       box.classList.toggle('reg', id!=='login-card'); box.scrollTop=0;
     }
