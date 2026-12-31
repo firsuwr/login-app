@@ -1111,7 +1111,7 @@
             <details>
               <summary>Leggi l'informativa privacy</summary>
               <div id="priv-testo">
-              FIRS UWR usa i dati che inserisci (nome, data di nascita, email, foto, certificato medico, misure e ordini della divisa e, se li scrivi, PayPal e IBAN) solo per gestire iscrizione, allenamenti e tornei.
+              FIRS UWR usa i dati che inserisci (nome, data di nascita, email, foto, certificato medico, eventuale brevetto di bagnino, misure e ordini della divisa e, se li scrivi, PayPal e IBAN) solo per gestire iscrizione, allenamenti e tornei.
               Sono conservati su Google Drive della squadra e li vedono gli amministratori. I compagni vedono nome, foto, numero e presenze; PayPal e IBAN solo chi prenota un posto nella tua auto.
               Se una richiesta di registrazione viene rifiutata, i suoi dati vengono cancellati.
               Per vedere, correggere o cancellare i tuoi dati scrivi a firs.uwr@gmail.com.
@@ -1316,6 +1316,36 @@
             <input type="date" id="cert-scad" class="f-input" style="margin-bottom:12px;">
             <button class="btn-cta" id="btn-invia-cert" onclick="inviaCertificato()">Invia per la verifica</button>
             <p id="cert-status" class="small-status"></p>
+          </div>
+        </div>
+
+        <div class="card" id="bg-card" style="display:none;">
+          <div class="card-title">🛟 Bagnino</div>
+          <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;">
+            <input type="checkbox" id="bg-si" onchange="salvaBagninoUI()" style="width:20px;height:20px;margin:0;accent-color:var(--primary);"> <span>Sono bagnino</span>
+          </label>
+          <p id="bg-status" class="small-status" role="status"></p>
+          <div id="bg-dati" style="display:none;margin-top:14px;">
+            <div class="cert-row-p">
+              <div class="cert-col">
+                <label>Stato brevetto</label>
+                <div id="bg-stato">—</div>
+              </div>
+              <div class="cert-col" style="text-align:right;">
+                <label>Scadenza</label>
+                <div class="cert-val" id="bg-scad">—</div>
+              </div>
+            </div>
+            <button id="btn-bg-vedi" class="btn-cert" onclick="_apriDocumento(bgLink, '🛟 Brevetto di Bagnino')" style="display:none;">👁 Visualizza Brevetto</button>
+            <button class="btn-cert-upload" onclick="toggleBrevetto()" style="font-family:inherit;cursor:pointer;">📤 Carica Brevetto</button>
+            <div class="pw-panel" id="bg-box" style="margin-top:8px;">
+              <label class="f-label" for="bg-file">File brevetto (PDF o foto)</label>
+              <input type="file" id="bg-file" accept="application/pdf,image/*" class="f-input" style="padding:8px; margin-bottom:12px;">
+              <label class="f-label" for="bg-data">Data di scadenza</label>
+              <input type="date" id="bg-data" class="f-input" style="margin-bottom:12px;">
+              <button class="btn-cta" id="btn-invia-bg" onclick="inviaBrevetto()">Invia per la verifica</button>
+              <p id="bg-up-status" class="small-status" role="status"></p>
+            </div>
           </div>
         </div>
 
@@ -1538,7 +1568,7 @@
 
   <div class="modal-overlay" id="modal-cert">
     <div class="modal-bar">
-      <span>📄 Certificato Medico</span>
+      <span id="modal-titolo">📄 Certificato Medico</span>
       <button class="modal-close" onclick="chiudiCertificato()">✕</button>
     </div>
     <iframe id="modal-iframe" src="" allowfullscreen></iframe>
@@ -1902,6 +1932,7 @@
         if (d.prezzi) { cachePrezzi = d.prezzi; _aggiornaPrezzi(); }
         if (cacheOrdini === null) { cacheOrdini = d.ordini || []; renderDivisa(null, cacheOrdini); }
         _preparaNotifiche(d.notifiche);
+        _mostraBagnino(d.bagnino);
         if (!cacheStats && d.stats) { cacheStats = d.stats; renderStats(cacheStats); }
         else if (!cacheStats && paginaCorrente === 'stats') caricaStats();
         if (!linkPdf && d.certificato && d.certificato.success) _mostraLinkPdf(d.certificato.linkPdf);
@@ -1970,6 +2001,7 @@
         if (d.ordini) { cacheOrdini = d.ordini; }
         if (d.prezzi) { cachePrezzi = d.prezzi; }
         renderDivisa(d.profilo || {}, cacheOrdini || []);
+        if (d.bagnino) _mostraBagnino(d.bagnino);
         // Aggiorna lo stato del certificato (es. dopo approvazione admin)
         if (d.certificato && d.certificato.success) {
           var cert = d.certificato;
@@ -2039,11 +2071,13 @@
       if (page==='stats')  { cacheStats  ? renderStats(cacheStats)   : (restoInCorso ? _attesaStats() : caricaStats()); }
     }
 
-    function mostraCertificato() {
-      if (!linkPdf) return;
-      var id=''; var m=linkPdf.match(/\/d\/([a-zA-Z0-9_-]+)/);
-      if(m) id=m[1]; else { m=linkPdf.match(/[?&]id=([a-zA-Z0-9_-]+)/); if(m) id=m[1]; }
-      document.getElementById('modal-iframe').src = id ? 'https://drive.google.com/file/d/'+id+'/preview' : linkPdf;
+    function mostraCertificato() { _apriDocumento(linkPdf, '📄 Certificato Medico'); }
+    function _apriDocumento(link, titolo) {
+      if (!link) return;
+      document.getElementById('modal-titolo').innerText = titolo;
+      var id=''; var m=link.match(/\/d\/([a-zA-Z0-9_-]+)/);
+      if(m) id=m[1]; else { m=link.match(/[?&]id=([a-zA-Z0-9_-]+)/); if(m) id=m[1]; }
+      document.getElementById('modal-iframe').src = id ? 'https://drive.google.com/file/d/'+id+'/preview' : link;
       document.getElementById('modal-cert').style.display='flex';
     }
     function chiudiCertificato() {
@@ -2270,6 +2304,75 @@
           });
       };
       r.onerror = function() { btn.disabled = false; btn.innerText = 'Invia per la verifica'; s.style.color = 'var(--err)'; s.innerText = '❌ Impossibile leggere il file.'; };
+      r.readAsDataURL(f);
+    }
+
+    /* BAGNINO: spunta, brevetto e scadenza */
+    var bgLink = '', bgOccupato = false;
+    // b = null: dati non arrivati (o uscita dall'account), la scheda resta nascosta
+    function _mostraBagnino(b) {
+      if (bgOccupato && b) return;   // c'è un salvataggio in corso: vale la sua risposta
+      document.getElementById('bg-card').style.display = b ? 'block' : 'none';
+      b = b || { si:false, stato:'', scadenza:'', giorni:null, link:'' };
+      bgLink = String(b.link || '').startsWith('http') ? b.link : '';
+      document.getElementById('bg-si').checked = b.si === true;
+      document.getElementById('bg-dati').style.display = b.si ? 'block' : 'none';
+      document.getElementById('bg-scad').innerText = (b.stato && b.scadenza) || '—';
+      document.getElementById('btn-bg-vedi').style.display = bgLink ? 'block' : 'none';
+      document.getElementById('bg-stato').innerHTML =
+        !b.stato ? '<span class="badge b-err">⚠️ DA CARICARE</span>' :
+        b.stato === 'DA VERIFICARE' ? '<span class="badge b-warn">⏳ IN VERIFICA</span>' :
+        b.giorni === null || b.giorni < 0 ? '<span class="badge b-err">⛔ SCADUTO</span>' :
+        b.giorni <= 60 ? '<span class="badge b-warn">⏳ IN SCADENZA</span>' : '<span class="badge b-ok">✅ VALIDO</span>';
+    }
+    function _bgScrivi(id, colore, testo) {
+      var s = document.getElementById(id);
+      s.style.display = testo ? 'block' : 'none'; s.style.color = 'var(--' + colore + ')'; s.innerText = testo;
+    }
+    function toggleBrevetto() {
+      var b = document.getElementById('bg-box');
+      b.style.display = (b.style.display === 'block') ? 'none' : 'block';
+    }
+    function salvaBagninoUI() {
+      var chk = document.getElementById('bg-si'), chi = sEmail;
+      if (bgOccupato) { chk.checked = !chk.checked; return; }
+      bgOccupato = true; chk.disabled = true; _bgScrivi('bg-status', 'warn', '⏳ Salvataggio...');
+      function errore(t) {
+        bgOccupato = false; chk.disabled = false;
+        if (sEmail !== chi) return;
+        chk.checked = !chk.checked; _bgScrivi('bg-status', 'err', '❌ ' + t);
+      }
+      chiama('salvaBagnino', [chk.checked], function(res) {
+        if (!res || !res.success) { errore((res && res.error) || 'Errore. Riprova.'); return; }
+        bgOccupato = false; chk.disabled = false;
+        if (sEmail !== chi) return;
+        _mostraBagnino(res.bagnino); _bgScrivi('bg-status', 'ok', '✅ Salvato!');
+        setTimeout(function(){ _bgScrivi('bg-status', 'ok', ''); }, 3000);
+      }, errore);
+    }
+    function inviaBrevetto() {
+      var input = document.getElementById('bg-file'), data = document.getElementById('bg-data').value, btn = document.getElementById('btn-invia-bg');
+      var f = input.files && input.files[0], chi = sEmail;
+      if (bgOccupato) return;
+      if (!f)    { _bgScrivi('bg-up-status', 'err', 'Seleziona un file.'); return; }
+      if (!data) { _bgScrivi('bg-up-status', 'err', 'Inserisci la data di scadenza.'); return; }
+      if (f.size > 10*1024*1024) { _bgScrivi('bg-up-status', 'err', 'File troppo grande. Max 10MB.'); return; }
+      function libera() { bgOccupato = false; btn.disabled = false; btn.innerText = 'Invia per la verifica'; document.getElementById('bg-si').disabled = false; }
+      function errore(t) { libera(); if (sEmail === chi) _bgScrivi('bg-up-status', 'err', '❌ ' + t); }
+      bgOccupato = true; btn.disabled = true; btn.innerText = '⏳ Invio...'; document.getElementById('bg-si').disabled = true;
+      _bgScrivi('bg-up-status', 'warn', 'Caricamento in corso...');
+      var r = new FileReader();
+      r.onload = function(e) {
+        chiama('caricaBrevetto', [e.target.result, data], function(res) {
+          if (!res || !res.success) { errore((res && res.error) || 'Errore. Riprova.'); return; }
+          libera();
+          if (sEmail !== chi) return;
+          input.value = ''; document.getElementById('bg-data').value = '';
+          document.getElementById('bg-box').style.display = 'none'; _bgScrivi('bg-up-status', 'ok', '');
+          _mostraBagnino(res.bagnino); _bgScrivi('bg-status', 'ok', '✅ Brevetto inviato! Riceverai una mail dopo la verifica.');
+        }, errore);
+      };
+      r.onerror = function() { errore('Impossibile leggere il file.'); };
       r.readAsDataURL(f);
     }
 
@@ -3469,6 +3572,8 @@
       document.getElementById('inp-email').value=''; document.getElementById('inp-password').value='';
       document.getElementById('pw-box').style.display='none';
       var cub = document.getElementById('cert-upload-box'); if (cub) cub.style.display='none';
+      _mostraBagnino(null); _bgScrivi('bg-status', 'ok', ''); _bgScrivi('bg-up-status', 'ok', '');
+      document.getElementById('bg-box').style.display='none'; document.getElementById('bg-file').value=''; document.getElementById('bg-data').value='';
       document.getElementById('tornei-list').innerHTML=''; tnResetPassati();
       document.getElementById('stats-list').innerHTML='';
       _cancellaCredenziali();
