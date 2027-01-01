@@ -473,6 +473,10 @@
     .sq-tocca { display:inline-flex; align-items:center; gap:3px; max-width:100%; min-height:40px; padding:0; border:0; background:none; color:inherit; font:inherit; cursor:pointer; }
     .sq-tocca i { font-size:13px; font-style:normal; }
     .sq-tocca:active { transform:scale(.97); }
+    .sq-riga { display:flex; width:100%; gap:13px; padding:9px 0; text-align:left; border-top:1px solid var(--line); }
+    .sq-riga:first-child { border-top:0; }
+    .sq-riga img { width:44px; height:44px; border-radius:50%; object-fit:cover; flex-shrink:0; background:var(--surf2); }
+    .sq-riga span { min-width:0; font-size:15px; font-weight:600; color:var(--text); overflow-wrap:anywhere; }
     .sq-copia { text-align:left; font-family:inherit; cursor:pointer; }
     .sq-copia small { font-size:12.5px; color:var(--soft); overflow-wrap:anywhere; -webkit-user-select:text; user-select:text; }
     .sq-copia em { font-size:10.5px; font-style:normal; color:var(--muted); }
@@ -1411,7 +1415,7 @@
       <div class="page" id="page-squadra">
         <div class="card" style="padding-top:16px;padding-bottom:12px;">
           <input type="search" class="f-input" id="sq-cerca" placeholder="🔍 Cerca un giocatore" aria-label="Cerca un giocatore" autocomplete="off" oninput="if (cacheSquadra) renderSquadra()" style="margin-bottom:0;">
-          <p style="font-size:11px;color:var(--muted);margin:9px 0 0;">Tocca un giocatore per vedere i suoi contatti. 📱 = ha messo il numero.</p>
+          <p style="font-size:11px;color:var(--muted);margin:9px 0 0;">Tocca un giocatore per vedere i suoi contatti.</p>
         </div>
         <div class="card">
           <div class="card-title">⭐ Squadra titolare</div>
@@ -1419,7 +1423,7 @@
         </div>
         <div class="card" id="sq-altri-card" style="display:none;">
           <div class="card-title">Altri giocatori <span id="sq-altri-n" style="color:var(--muted);"></span></div>
-          <div class="tn-people" id="sq-altri"></div>
+          <div id="sq-altri"></div>
         </div>
       </div>
 
@@ -3591,10 +3595,16 @@
       }, errore);
     }
     // Chip di un giocatore, da toccare. i = posizione in cacheSquadra
-    function _sqChip(a, accent, piccolo) {
+    function _sqChip(a, accent) {
       var i = cacheSquadra.indexOf(a);
       return '<button type="button" class="sq-tocca" aria-label="' + _escH(a.intero) + '" onclick="apriGiocatore(' + i + ')">'
-        + _tnChip(a, accent, piccolo, a.io) + (a.tel ? '<i aria-hidden="true">📱</i>' : '') + '</button>';
+        + _tnChip(a, accent, false, a.io) + (a.tel ? '<i aria-hidden="true">📱</i>' : '') + '</button>';
+    }
+    // Riga dell'elenco "Altri giocatori": solo foto, nome e cognome
+    function _sqRiga(a) {
+      var ph = fotoPlaceholder(a.nome), foto = (a.foto && String(a.foto).indexOf('http') === 0) ? a.foto : ph;
+      return '<button type="button" class="sq-tocca sq-riga" onclick="apriGiocatore(' + cacheSquadra.indexOf(a) + ')"><img src="' + _escH(foto) + '" data-ph="' + _escH(ph)
+        + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=this.getAttribute(\'data-ph\')"><span>' + _escH(a.intero) + '</span></button>';
     }
     function renderSquadra() {
       function semplice(t) { return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }   // "niccolo" trova "Niccolò"
@@ -3607,11 +3617,11 @@
         if (cerca && !l.length) return '';
         return '<div class="tn-role' + (l.length ? '' : ' vuoto') + '" style="--acc:' + r[1] + ';"><div class="tn-role-hd"><span class="tn-role-bar"></span><span class="tn-role-name">' + RUOLO_ICON[r[0]] + ' ' + r[0]
           + '</span><span class="tn-role-cnt">' + l.length + '</span></div>'
-          + (l.length ? '<div class="tn-people">' + l.map(function(a){ return _sqChip(a, r[1], false); }).join('') + '</div>' : '') + '</div>';
+          + (l.length ? '<div class="tn-people">' + l.map(function(a){ return _sqChip(a, r[1]); }).join('') + '</div>' : '') + '</div>';
       }).join('');
       document.getElementById('sq-altri-card').style.display = altri.length ? 'block' : 'none';
       document.getElementById('sq-altri-n').innerText = '(' + altri.length + ')';
-      document.getElementById('sq-altri').innerHTML = altri.map(function(a){ return _sqChip(a, _tnAccent(a.ruolo), true); }).join('');
+      document.getElementById('sq-altri').innerHTML = altri.map(_sqRiga).join('');
     }
     function apriGiocatore(i) {
       var a = cacheSquadra && cacheSquadra[i]; if (!a) return;
