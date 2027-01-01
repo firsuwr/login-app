@@ -468,6 +468,14 @@
     .tn-people { display:flex; flex-wrap:wrap; gap:6px; }
     .tn-role.vuoto { padding:10px 0; }
     .tn-role.vuoto .tn-role-hd { margin-bottom:0; }
+    #sq-titolari .tn-role:first-child { padding-top:0; border-top:none; }
+    #sq-titolari .tn-role:last-child { padding-bottom:0; }
+    .sq-tocca { display:inline-flex; align-items:center; gap:3px; max-width:100%; min-height:40px; padding:0; border:0; background:none; color:inherit; font:inherit; cursor:pointer; }
+    .sq-tocca i { font-size:13px; font-style:normal; }
+    .sq-tocca:active { transform:scale(.97); }
+    .sq-copia { text-align:left; font-family:inherit; cursor:pointer; }
+    .sq-copia small { font-size:12.5px; color:var(--soft); overflow-wrap:anywhere; -webkit-user-select:text; user-select:text; }
+    .sq-copia em { font-size:10.5px; font-style:normal; color:var(--muted); }
 
     .tn-chip { display:inline-flex; align-items:center; gap:7px; max-width:100%; padding:3px 11px 3px 3px; border:1px solid var(--line); border-radius:999px; background:rgba(255,255,255,.045); }
     .tn-chip img { width:30px; height:30px; border-radius:50%; object-fit:cover; flex:0 0 auto; background:var(--surf2); box-shadow:0 0 0 1.5px var(--acc); }
@@ -583,7 +591,7 @@
         box-shadow:0 -6px 24px rgba(0,0,0,.4); }
     .bnav-inner { display:flex; height:52px; max-width:460px; margin:0 auto; padding:0 6px; align-items:flex-end; }
     .nav-btn { position:relative; flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:2px; padding-bottom:6px; background:transparent; border:none; cursor:pointer; color:var(--muted); font-family:inherit; transition:color .2s; }
-    .nav-btn::before { content:""; position:absolute; bottom:2px; left:50%; transform:translateX(-50%) scale(.7); width:52px; height:42px; border-radius:15px; background:rgba(255,106,26,.16); box-shadow:inset 0 0 0 1px rgba(255,106,26,.26); opacity:0; transition:opacity .2s, transform .2s; z-index:0; }
+    .nav-btn::before { content:""; position:absolute; bottom:2px; left:50%; transform:translateX(-50%) scale(.7); width:min(52px,100%); height:42px; border-radius:15px; background:rgba(255,106,26,.16); box-shadow:inset 0 0 0 1px rgba(255,106,26,.26); opacity:0; transition:opacity .2s, transform .2s; z-index:0; }
     .nav-btn.active::before { opacity:1; transform:translateX(-50%) scale(1); }
     .nav-btn > * { position:relative; z-index:1; }
     .nav-btn.active { color:var(--primary); }
@@ -1111,8 +1119,8 @@
             <details>
               <summary>Leggi l'informativa privacy</summary>
               <div id="priv-testo">
-              FIRS UWR usa i dati che inserisci (nome, data di nascita, email, foto, certificato medico, eventuale brevetto di bagnino, misure e ordini della divisa e, se li scrivi, PayPal e IBAN) solo per gestire iscrizione, allenamenti e tornei.
-              Sono conservati su Google Drive della squadra e li vedono gli amministratori. I compagni vedono nome, foto, numero e presenze; PayPal e IBAN solo chi prenota un posto nella tua auto.
+              FIRS UWR usa i dati che inserisci (nome, data di nascita, email, foto, certificato medico, eventuale brevetto di bagnino, misure e ordini della divisa e, se li scrivi, cellulare, PayPal e IBAN) solo per gestire iscrizione, allenamenti e tornei.
+              Sono conservati su Google Drive della squadra e li vedono gli amministratori. I compagni vedono nome, foto, numero di calotta e presenze; il cellulare solo se scegli tu di mostrarlo; PayPal e IBAN chi prenota un posto nella tua auto, e tutti i compagni solo se scegli tu di mostrarli.
               Se una richiesta di registrazione viene rifiutata, i suoi dati vengono cancellati.
               Per vedere, correggere o cancellare i tuoi dati scrivi a firs.uwr@gmail.com.
               </div>
@@ -1231,12 +1239,6 @@
           </div>
         </div>
 
-        <button class="btn-calendario" id="btn-notifiche" type="button" onclick="cambiaNotifiche()">
-          <span class="bc-ico">🔔</span>
-          <span class="bc-txt" aria-live="polite"><b id="nt-titolo"></b><small id="nt-testo"></small></span>
-          <span class="bc-arrow" id="nt-freccia">›</span>
-        </button>
-
         <button class="btn-calendario" id="btn-calendario" onclick="apriCalendario()">
           <span class="bc-ico">📅</span>
           <span class="bc-txt"><b>Aggiungi il calendario FIRS</b><small>Allenamenti e tornei sul tuo telefono</small></span>
@@ -1246,6 +1248,12 @@
 
       <!-- PROFILO -->
       <div class="page" id="page-profilo">
+        <button class="btn-calendario" id="btn-notifiche" type="button" onclick="cambiaNotifiche()">
+          <span class="bc-ico">🔔</span>
+          <span class="bc-txt" aria-live="polite"><b id="nt-titolo"></b><small id="nt-testo"></small></span>
+          <span class="bc-arrow" id="nt-freccia">›</span>
+        </button>
+
         <div class="card">
           <div class="card-title">👤 Dati Atleta</div>
           <div class="field-2col">
@@ -1278,8 +1286,18 @@
             <input type="date" class="f-input" id="pr-nascita" style="margin-bottom:0;">
           </div>
 
+          <div class="dv-sep">Cellulare</div>
+          <div class="field-group">
+            <label class="f-label" for="pr-cell">Numero di cellulare</label>
+            <input type="tel" class="f-input" id="pr-cell" placeholder="Es: 333 1234567" autocomplete="tel" maxlength="25" style="margin-bottom:10px;">
+          </div>
+          <label style="display:flex;align-items:center;gap:10px;font-size:13px;cursor:pointer;">
+            <input type="checkbox" id="pr-cell-si" style="width:20px;height:20px;margin:0;flex-shrink:0;accent-color:var(--primary);"> <span>Mostra il mio numero ai compagni</span>
+          </label>
+          <p style="font-size:11px;color:var(--muted);margin:7px 0 0;">Decidi tu. Con la spunta i compagni possono chiamarti o scriverti su WhatsApp dalla sezione Squadra; senza, lo vedono solo gli amministratori.</p>
+
           <div class="dv-sep">Per farti rimborsare</div>
-          <p style="font-size:11px;color:var(--muted);margin:-4px 0 10px;">Facoltativo. Comparirà ai compagni che prenotano un posto nella tua auto ai tornei, per rimborsarti comodamente.</p>
+          <p style="font-size:11px;color:var(--muted);margin:-4px 0 10px;">Facoltativo. Li vede chi prenota un posto nella tua auto ai tornei, per rimborsarti comodamente.</p>
           <div class="field-group">
             <label class="f-label">PayPal</label>
             <input type="text" class="f-input" id="pr-paypal" placeholder="Es: nome@email.com o @tuoutente" style="margin-bottom:10px;">
@@ -1288,6 +1306,10 @@
             <label class="f-label">IBAN</label>
             <input type="text" class="f-input" id="pr-iban" placeholder="Es: IT00X0000000000000000000000" style="margin-bottom:0;">
           </div>
+          <label style="display:flex;align-items:center;gap:10px;font-size:13px;cursor:pointer;margin-top:12px;">
+            <input type="checkbox" id="pr-paga-si" style="width:20px;height:20px;margin:0;flex-shrink:0;accent-color:var(--primary);"> <span>Mostra PayPal e IBAN a tutti i compagni</span>
+          </label>
+          <p style="font-size:11px;color:var(--muted);margin:7px 0 0;">Decidi tu. Con la spunta li vede chiunque apra la tua scheda nella sezione Squadra.</p>
 
           <div style="margin-top:14px;">
             <button class="btn-cta" id="btn-salva-profilo" onclick="salvaDatiAtleta()">Salva Dati</button>
@@ -1382,6 +1404,22 @@
           <div class="card-title">📊 Classifica Presenze</div>
           <div id="stats-loader" style="text-align:center;padding:20px;color:var(--muted);font-size:13px;">Caricamento...</div>
           <div id="stats-list"></div>
+        </div>
+      </div>
+
+      <!-- SQUADRA TITOLARE (sola lettura: la sceglie l'admin) -->
+      <div class="page" id="page-squadra">
+        <div class="card" style="padding-top:16px;padding-bottom:12px;">
+          <input type="search" class="f-input" id="sq-cerca" placeholder="🔍 Cerca un giocatore" aria-label="Cerca un giocatore" autocomplete="off" oninput="if (cacheSquadra) renderSquadra()" style="margin-bottom:0;">
+          <p style="font-size:11px;color:var(--muted);margin:9px 0 0;">Tocca un giocatore per vedere i suoi contatti. 📱 = ha messo il numero.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">⭐ Squadra titolare</div>
+          <div id="sq-titolari"></div>
+        </div>
+        <div class="card" id="sq-altri-card" style="display:none;">
+          <div class="card-title">Altri giocatori <span id="sq-altri-n" style="color:var(--muted);"></span></div>
+          <div class="tn-people" id="sq-altri"></div>
         </div>
       </div>
 
@@ -1524,6 +1562,7 @@
     <div class="bnav-inner">
       <button class="nav-btn active" id="nav-home"    onclick="goTo('home')"><span class="nav-icon">🏠</span><span class="nav-lbl">Training</span></button>
       <button class="nav-btn"        id="nav-tornei"  onclick="goTo('tornei')"><span class="nav-icon">🏆</span><span class="nav-lbl">Tornei</span></button>
+      <button class="nav-btn"        id="nav-squadra" onclick="goTo('squadra')"><span class="nav-icon">⭐</span><span class="nav-lbl">Squadra</span></button>
       <button class="nav-btn"        id="nav-stats"   onclick="goTo('stats')"><span class="nav-icon">📊</span><span class="nav-lbl">Statistica</span></button>
       <button class="nav-btn"        id="nav-divisa"  onclick="goTo('divisa')"><span class="nav-icon">👕</span><span class="nav-lbl">Divisa</span></button>
       <button class="nav-btn"        id="nav-profilo" onclick="goTo('profilo')"><span class="nav-icon">👤</span><span class="nav-lbl">Profilo</span></button>
@@ -1549,6 +1588,24 @@
       </a>
       <div class="cal-note">Si aggiunge una volta sola: annullamenti, extra e nuovi tornei si aggiornano da soli. Attiva le notifiche del calendario sul telefono per ricevere i promemoria.</div>
       <button class="cal-close" onclick="chiudiCalendario()">Chiudi</button>
+    </div>
+  </div>
+
+  <!-- Scheda del giocatore: chiama o scrivi -->
+  <div class="cal-overlay" id="sq-overlay" role="dialog" aria-modal="true" aria-labelledby="sq-nome" onclick="chiudiGiocatore()">
+    <div class="cal-sheet" onclick="event.stopPropagation()">
+      <div class="cal-grab"></div>
+      <div class="cal-head">
+        <img id="sq-foto" alt="" style="width:52px;height:52px;border-radius:50%;object-fit:cover;flex-shrink:0;">
+        <div><div class="cal-title" id="sq-nome"></div><div class="cal-sub" id="sq-sub"></div></div>
+      </div>
+      <div id="sq-contatti">
+        <a class="cal-btn" id="sq-wa" target="_blank" rel="noopener" style="background:rgba(37,211,102,.14);border-color:rgba(37,211,102,.45);"><span>💬 Scrivi su WhatsApp</span><small>Apre la chat con questo numero</small></a>
+        <a class="cal-btn cal-a" id="sq-tel"><span>📞 Chiama</span><small id="sq-numero"></small></a>
+      </div>
+      <div class="cal-note" id="sq-senza"></div>
+      <div id="sq-paga"></div>
+      <button class="cal-close" id="sq-chiudi" type="button" onclick="chiudiGiocatore()">Chiudi</button>
     </div>
   </div>
 
@@ -1610,6 +1667,7 @@
     // CACHE lato client (riempite al login)
     var cacheTornei = null;
     var cacheStats  = null;
+    var cacheSquadra = null;      // squadra titolare e altri giocatori
     var linkCalendario = null;
     var datiAllen = null;         // ultima risposta allenamenti (con 'sessioni')
     var giorniAllen = [];         // giorni mostrati nelle pillole: sessioni valide + annullati
@@ -1892,6 +1950,7 @@
       if (dati.allenamento) renderAllenamento(dati.allenamento);
       cacheTornei = dati.tornei || null;
       cacheStats  = null;
+      cacheSquadra = null;
       if (dati.profilo) {
         document.getElementById('pr-calotta').value = dati.profilo.calotta||'';
         document.getElementById('pr-altezza').value = dati.profilo.altezza||'';
@@ -1900,6 +1959,7 @@
         document.getElementById('pr-nascita').value = dati.profilo.nascita||'';
         document.getElementById('pr-paypal').value  = dati.profilo.paypal||'';
         document.getElementById('pr-iban').value    = dati.profilo.iban||'';
+        _mostraCellulare(dati.profilo.cellulare, dati.profilo.pagamentiVisibili);
         profiloCaricato = true;
       }
       cacheOrdini = null;
@@ -1919,6 +1979,7 @@
         if (ritentato !== true) { setTimeout(function(){ if (sEmail === chi) _caricaResto(true); }, 2000); return; }
         restoInCorso = false;
         if (paginaCorrente === 'stats' && !cacheStats) caricaStats();
+        if (paginaCorrente === 'squadra' && !cacheSquadra) caricaSquadra();
         if (cacheOrdini === null) {
           document.getElementById('ord-list').innerHTML = '<p style="color:var(--muted);font-size:13px;">Richieste non caricate: tocca il pulsante di aggiornamento.</p>';
           document.getElementById('ord-list-card').style.display = 'block';
@@ -1935,6 +1996,8 @@
         _mostraBagnino(d.bagnino);
         if (!cacheStats && d.stats) { cacheStats = d.stats; renderStats(cacheStats); }
         else if (!cacheStats && paginaCorrente === 'stats') caricaStats();
+        if (!cacheSquadra && d.squadra) { cacheSquadra = d.squadra; renderSquadra(); }
+        else if (!cacheSquadra && paginaCorrente === 'squadra') caricaSquadra();
         if (!linkPdf && d.certificato && d.certificato.success) _mostraLinkPdf(d.certificato.linkPdf);
       }, fallito);
     }
@@ -1997,6 +2060,7 @@
           document.getElementById('pr-nascita').value = d.profilo.nascita||'';
           document.getElementById('pr-paypal').value  = d.profilo.paypal||'';
           document.getElementById('pr-iban').value    = d.profilo.iban||'';
+          _mostraCellulare(d.profilo.cellulare, d.profilo.pagamentiVisibili);
         }
         if (d.ordini) { cacheOrdini = d.ordini; }
         if (d.prezzi) { cachePrezzi = d.prezzi; }
@@ -2013,6 +2077,7 @@
         }
         if (cacheTornei) renderTornei(cacheTornei);
         if (cacheStats)  renderStats(cacheStats);
+        if (d.squadra) { cacheSquadra = d.squadra; renderSquadra(); }
       }, function(t){ if (sToken) alert(t); });
     }
 
@@ -2059,7 +2124,7 @@
 
     function goTo(page) {
       paginaCorrente = page;
-      ['home','profilo','tornei','stats','divisa'].forEach(function(p){
+      ['home','profilo','tornei','squadra','stats','divisa'].forEach(function(p){
         document.getElementById('page-'+p).classList.remove('active');
         document.getElementById('nav-'+p).classList.remove('active');
       });
@@ -2068,6 +2133,7 @@
       // i dati sono già in cache → render istantaneo (fallback se mancano). Le statistiche
       // arrivano poco dopo il login: se sono in viaggio si aspettano, senza chiederle due volte
       if (page==='tornei') { cacheTornei ? renderTornei(cacheTornei) : caricaTornei(); }
+      if (page==='squadra') { cacheSquadra ? renderSquadra() : (restoInCorso ? _sqMessaggio('Caricamento...') : caricaSquadra()); }
       if (page==='stats')  { cacheStats  ? renderStats(cacheStats)   : (restoInCorso ? _attesaStats() : caricaStats()); }
     }
 
@@ -2431,12 +2497,13 @@
       var nascita=document.getElementById('pr-nascita').value;
       var paypal=document.getElementById('pr-paypal').value.trim();
       var iban=document.getElementById('pr-iban').value.trim();
+      var cell=document.getElementById('pr-cell').value.trim(), cellSi=document.getElementById('pr-cell-si').checked, pagaSi=document.getElementById('pr-paga-si').checked;
       var s=document.getElementById('profilo-status');
       var b=document.getElementById('btn-salva-profilo');
       b.disabled=true; b.innerText='⏳ Salvataggio...';
-      chiama('aggiornaDatiAtleta', [calotta, altezza, peso, ruolo, nascita, paypal, iban], function(res){
+      chiama('aggiornaDatiAtleta', [calotta, altezza, peso, ruolo, nascita, paypal, iban, cell, cellSi, pagaSi], function(res){
         b.disabled=false; b.innerText='Salva Dati'; s.style.display='block';
-        if (res.success) { numeroDivisa = /^\d$/.test(calotta) ? '0'+calotta : calotta; _hintNumeroDivisa(); s.style.color='var(--ok)'; s.innerText='✅ Salvato!'+(res.avviso ? ' ⚠️ '+res.avviso : ''); if (ruolo) { sRuolo=ruolo; document.getElementById('sel-ruolo-all').value=ruolo; } }
+        if (res.success) { numeroDivisa = /^\d$/.test(calotta) ? '0'+calotta : calotta; _hintNumeroDivisa(); s.style.color='var(--ok)'; s.innerText='✅ Salvato!'+(cellSi && !cell ? ' Manca il numero di cellulare da mostrare.' : cell && !cellSi ? ' I compagni non vedono il tuo cellulare.' : '')+(res.avviso ? ' ⚠️ '+res.avviso : ''); cacheSquadra=null; if (ruolo) { sRuolo=ruolo; document.getElementById('sel-ruolo-all').value=ruolo; } }
         else { s.style.color='var(--err)'; s.innerText='❌ '+res.error; }
       }, function(t){ b.disabled=false; b.innerText='Salva Dati'; s.style.display='block'; s.style.color='var(--err)'; s.innerText='❌ '+t; });
     }
@@ -3510,6 +3577,87 @@
       _autoServer(null, 'annullaPasseggero', [decodeURIComponent(tidA)]);
     }
 
+    /* SQUADRA TITOLARE */
+    function _sqMessaggio(t) {
+      document.getElementById('sq-titolari').innerHTML = '<p style="text-align:center;color:var(--muted);font-size:13px;padding:10px;">' + t + '</p>';
+      document.getElementById('sq-altri-card').style.display = 'none';
+    }
+    function caricaSquadra() {
+      _sqMessaggio('Caricamento...');
+      function errore() { if (!cacheSquadra) _sqMessaggio('Squadra non caricata. Tocca 🔄 per riprovare.'); }
+      chiama('getSquadra', [], function(res){
+        if (!res || !res.success) { errore(); return; }
+        cacheSquadra = res.squadra; renderSquadra();
+      }, errore);
+    }
+    // Chip di un giocatore, da toccare. i = posizione in cacheSquadra
+    function _sqChip(a, accent, piccolo) {
+      var i = cacheSquadra.indexOf(a);
+      return '<button type="button" class="sq-tocca" aria-label="' + _escH(a.intero) + '" onclick="apriGiocatore(' + i + ')">'
+        + _tnChip(a, accent, piccolo, a.io) + (a.tel ? '<i aria-hidden="true">📱</i>' : '') + '</button>';
+    }
+    function renderSquadra() {
+      function semplice(t) { return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }   // "niccolo" trova "Niccolò"
+      var cerca = semplice(document.getElementById('sq-cerca').value.trim());
+      var trovati = cacheSquadra.filter(function(a){ return semplice(a.intero).indexOf(cerca) !== -1; });
+      var titolari = trovati.filter(function(a){ return a.titolare; }), altri = trovati.filter(function(a){ return !a.titolare; });
+      if (!titolari.length) _sqMessaggio(!cerca ? 'La squadra titolare non è ancora stata scelta.' : altri.length ? 'Nessun titolare con questo nome.' : 'Nessun giocatore trovato.');
+      else document.getElementById('sq-titolari').innerHTML = TN_RUOLI.map(function(r){
+        var l = titolari.filter(function(a){ return a.ruolo === r[0]; });
+        if (cerca && !l.length) return '';
+        return '<div class="tn-role' + (l.length ? '' : ' vuoto') + '" style="--acc:' + r[1] + ';"><div class="tn-role-hd"><span class="tn-role-bar"></span><span class="tn-role-name">' + RUOLO_ICON[r[0]] + ' ' + r[0]
+          + '</span><span class="tn-role-cnt">' + l.length + '</span></div>'
+          + (l.length ? '<div class="tn-people">' + l.map(function(a){ return _sqChip(a, r[1], false); }).join('') + '</div>' : '') + '</div>';
+      }).join('');
+      document.getElementById('sq-altri-card').style.display = altri.length ? 'block' : 'none';
+      document.getElementById('sq-altri-n').innerText = '(' + altri.length + ')';
+      document.getElementById('sq-altri').innerHTML = altri.map(function(a){ return _sqChip(a, _tnAccent(a.ruolo), true); }).join('');
+    }
+    function apriGiocatore(i) {
+      var a = cacheSquadra && cacheSquadra[i]; if (!a) return;
+      var foto = document.getElementById('sq-foto'), ph = fotoPlaceholder(a.nome), n = String(a.tel || '').replace(/\D/g, '');
+      foto.onerror = function(){ foto.onerror = null; foto.src = ph; };
+      foto.src = (a.foto && String(a.foto).indexOf('http') === 0) ? a.foto : ph;
+      document.getElementById('sq-nome').textContent = a.intero;
+      document.getElementById('sq-sub').textContent = [a.titolare ? 'Titolare' : '', a.ruolo, a.calotta ? '#' + a.calotta : ''].filter(Boolean).join(' · ');
+      document.getElementById('sq-contatti').style.display = n && !a.io ? 'block' : 'none';
+      if (n) {
+        document.getElementById('sq-wa').href = 'https://wa.me/' + n;
+        document.getElementById('sq-tel').href = 'tel:+' + n;
+        document.getElementById('sq-numero').textContent = '+' + n;
+      }
+      var miei = [n ? 'cellulare +' + n : '', a.paypal ? 'PayPal' : '', a.iban ? 'IBAN' : ''].filter(Boolean).join(', ');
+      var nota = a.io ? (miei ? 'I compagni vedono: ' + miei + '. Puoi cambiare idea nel Profilo.' : 'I compagni non vedono cellulare, PayPal e IBAN. Puoi mostrarli dal Profilo.')
+                      : (n ? '' : 'Non ha messo il numero, o ha scelto di non mostrarlo.');
+      document.getElementById('sq-senza').textContent = nota;
+      document.getElementById('sq-senza').style.display = nota ? 'block' : 'none';
+      document.getElementById('sq-paga').innerHTML = [['PayPal', a.paypal], ['IBAN', a.iban]].map(function(p){
+        return p[1] ? '<button type="button" class="cal-btn cal-a sq-copia" data-testo="' + _escH(p[1]) + '" onclick="copiaPagamento(this)"><span>💳 ' + p[0] + '</span><small>' + _escH(p[1]) + '</small><em>Tocca per copiare</em></button>' : '';
+      }).join('');
+      document.getElementById('sq-overlay').style.display = 'flex';
+      document.getElementById('sq-chiudi').focus();
+    }
+    function copiaPagamento(btn) {
+      var testo = btn.getAttribute('data-testo'), e = btn.querySelector('em');
+      function esito(ok) { e.textContent = ok ? '✅ Copiato' : 'Copia non riuscita: tieni premuto sul testo'; }
+      function vecchio() {   // dove il telefono non permette la copia diretta
+        var t = document.createElement('textarea'), ok = false;
+        t.value = testo; t.readOnly = true; t.style.cssText = 'position:fixed;opacity:0;font-size:16px;';
+        btn.parentNode.appendChild(t); t.select(); t.setSelectionRange(0, testo.length);
+        try { ok = document.execCommand('copy'); } catch(x) {}
+        t.remove(); esito(ok);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(testo).then(function(){ esito(true); }, vecchio);
+      else vecchio();
+    }
+    function chiudiGiocatore() { document.getElementById('sq-overlay').style.display = 'none'; }
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape') chiudiGiocatore(); });
+    function _mostraCellulare(c, pagamenti) {
+      document.getElementById('pr-paga-si').checked = pagamenti === true;
+      document.getElementById('pr-cell').value = (c && c.numero) || '';
+      document.getElementById('pr-cell-si').checked = !!(c && c.visibile);
+    }
+
     /* STATS */
     function _attesaStats() {
       document.getElementById('stats-loader').style.display='block';
@@ -3578,7 +3726,7 @@
       document.getElementById('stats-list').innerHTML='';
       _cancellaCredenziali();
       sEmail=''; sPassword=''; sToken=''; sTokenOra=0; sNome=''; sRuolo=''; linkPdf=''; coloreScelto=''; profiloCaricato=false;
-      cacheTornei=null; cacheStats=null; restoInCorso=false; paginaCorrente='home'; statoSceltoTorneo={};
+      cacheTornei=null; cacheStats=null; cacheSquadra=null; chiudiGiocatore(); _mostraCellulare(null); document.getElementById('sq-cerca').value=''; _sqMessaggio(''); document.getElementById('sq-altri').innerHTML=''; restoInCorso=false; paginaCorrente='home'; statoSceltoTorneo={};
       _setCalendario(null);
       datiAllen=null; giorniAllen=[]; dataSelezionata=''; cacheOrdini=null;
       ['dv-chk-costume','dv-chk-maglietta','dv-chk-slip','dv-chk-calotta','dv-chk-felpa','dv-chk-pant'].forEach(function(id){ var el=document.getElementById(id); if(el){ el.checked=false; var c=el.closest('.shop-card'); if(c) c.classList.remove('sel'); } });
